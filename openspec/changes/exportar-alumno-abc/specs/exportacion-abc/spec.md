@@ -176,12 +176,16 @@ El nombre MUST ser el del catálogo de `FORMATO_JSON.md` para ese plan, año y, 
 - **THEN** se exporta el nombre de la asignatura tal como está guardado
 
 ### Requirement: Mes y año de aprobación
-`mes` y `anio_aprobacion` MUST salir de `calificacion.fecha` cuando es una fecha válida: mes de 1 a 12 y año de cuatro dígitos. Si no hay fecha, ambos MUST ser `null`. MUST NOT completarse con el calendario de la comisión ni con una fecha fija de equivalencia.
+`mes` y `anio_aprobacion` MUST salir de `calendario.fin` cuando la calificación elegida tiene `curso` y la cadena `calificacion.curso` → `curso.comision` → `comision.calendario` llega a una fecha válida: mes de 1 a 12 y año de cuatro dígitos. Esa fecha MUST tener prioridad sobre `calificacion.fecha`. Si no hay curso o `calendario.fin` no es válida, MUST usarse `calificacion.fecha` cuando es válida. Si ninguna de las dos es válida, ambos MUST ser `null`. MUST NOT completarse con `calendario.anio` solo, con `calendario.inicio`, con el semestre ni con una fecha fija de equivalencia.
 
-#### Scenario: Fecha de la calificación
-- **WHEN** la calificación elegida tiene fecha 2024-07-15
+#### Scenario: Fin del calendario del curso
+- **WHEN** la calificación elegida tiene curso y `calendario.fin` es 2024-07-05, aunque `calificacion.fecha` sea otra
+- **THEN** `mes` es 7 y `anio_aprobacion` es 2024
+
+#### Scenario: Sin curso, con fecha de la calificación
+- **WHEN** la calificación elegida no tiene curso y `calificacion.fecha` es 2024-07-15
 - **THEN** `mes` es 7 y `anio_aprobacion` es 2024
 
 #### Scenario: Equivalencia sin calificación
-- **WHEN** la materia es equivalencia y no tiene fecha
+- **WHEN** la materia es equivalencia y no tiene fecha de calendario ni de calificación
 - **THEN** `mes` y `anio_aprobacion` son `null`

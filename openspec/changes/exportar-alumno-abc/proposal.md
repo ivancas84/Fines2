@@ -49,7 +49,7 @@ Quedaron confirmadas el 2026-12-02. Ya no están pendientes de revisión.
 - **Módulo DEJAyAM.** Con semestre 1 o 2, `modulo = (anio - 1) * 2 + semestre` (1/1 → 1 … 3/2 → 6). En 723 y 724 no se envía `modulo`.
 - **Aprobada.** Igual que la ficha: `nota_final >= 7` o `crec >= 4`. Si hay `nota_final` aprobada, se exporta ese valor como entero JSON (`8.00` → `8`). Si el valor guardado tuviera decimales, se redondea al entero más cercano. Si solo aprueba por CREC, `calificacion` es `APROBADO`.
 - **Equivalencia.** No hay columna. Los tramos habituales son `1/1`, `1/2`, `2/1`, `2/2`, `3/1` y `3/2`. Es equivalencia la disposición cuyo tramo es anterior al de ingreso. Con `anio_ingreso` 2 y `semestre_ingreso` 1, `1/1` y `1/2` son equivalencia; `2/1` no. Se exporta aunque no tenga nota, y reemplaza la nota si la hubiera.
-- **Mes y año de aprobación.** Salen de `calificacion.fecha`. Si no hay fecha, van `null`. No se completan con el calendario ni con un mes fijo.
+- **Mes y año de aprobación.** Salen de `calendario.fin` cuando la calificación tiene curso (`calificacion.curso` → `curso.comision` → `comision.calendario`). Si esa fecha no está, salen de `calificacion.fecha`. Si ninguna es válida, van `null`. No se completan con el año del calendario solo ni con un mes fijo.
 - **Lugar de nacimiento.** `lugar_nacimiento` va en `ciudad_nacimiento`. `provincia_nacimiento` queda `""` por ahora: no hay columna de provincia.
 - **Nacionalidad.** Vacío queda `""`. Un texto que es Argentina (sin distinguir mayúsculas ni «argentino/a») va `ARGENTINA`. Cualquier otro texto no vacío va `OTRA`.
 - **Sexo.** `1` → `M`, `2` → `F`, `3` → `X`. Otro valor o vacío va `""`. No se usa el default `F` de ProgramaFines.

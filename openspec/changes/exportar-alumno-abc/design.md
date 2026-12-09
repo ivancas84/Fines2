@@ -72,7 +72,7 @@ Se reutiliza la comparación de cadenas de `tramoIngresoShort`, no una comparaci
 
 `nota_final` aprobada se exporta con `round` a entero JSON. `8.00` sale `8`. Un `7.50` guardado sale `8`, porque Fines no carga medios puntos y el ABC no debe recibir `7.5` desde esta exportación. Solo CREC sigue como texto `APROBADO`.
 
-`mes` y `anio_aprobacion` salen solo de `calificacion.fecha` de la fila elegida. La equivalencia sin fila deja los dos en `null`. `provincia_nacimiento` queda `""`.
+`mes` y `anio_aprobacion` salen de `calendario.fin` de la fila elegida, por `calificacion.curso` → `curso.comision` → `comision.calendario`. Si no hay curso o `fin` no es una fecha válida, se usa `calificacion.fecha`. La equivalencia sin fila deja los dos en `null`. No se arma el mes con `calendario.anio` ni con el semestre. `provincia_nacimiento` queda `""`.
 
 ### 6. Dónde va el botón
 

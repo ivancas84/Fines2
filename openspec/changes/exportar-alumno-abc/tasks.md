@@ -9,6 +9,7 @@
 
 - [x] 2.1 Crear `FinesApp\Support\AbcExport` con el catálogo de `abc-extension/FORMATO_JSON.md`, los tres nombres de plan y el armado descrito en `design.md`. Verificar con un script PHP que cargue el autoload y falle si alguno de estos casos no coincide con `specs/exportacion-abc/spec.md`: DNI con puntos, sexo 1/2/3/vacío, fecha por partes y fecha inválida, nacionalidad argentina y otra, lugar único con provincia vacía, nota 8.00 exportada como entero 8, nota 7.50 redondeada a 8, solo CREC, equivalencia de ingreso 2/1 (1/1 y 1/2 sí, 2/1 no), sin año de ingreso, módulo 5, plan 723 sin clave `modulo`, «Problemática Social Contemporánea», «Economía Aplicada I», nombre sin coincidencia, mes y año desde `calificacion.fecha`, equivalencia sin fecha, materia de otro plan ausente, nota 6 vigente frente a nota 8 archivada, y `faltantes` de apellido y año.
 - [x] 2.2 Agregar la consulta de solo lectura de las disposiciones del plan, con la calificación elegida en el orden de la matriz. Verificar que el SQL no contiene `INSERT`, `UPDATE` ni `DELETE`, y que `AbcExport` recibe `disposicion.id`, año, semestre, nombre de asignatura y `calificacion.fecha`.
+- [x] 2.3 Tomar `mes` y `anio_aprobacion` de `calendario.fin` por `calificacion.curso` → `curso.comision` → `comision.calendario`, y usar `calificacion.fecha` cuando esa fecha no existe. Verificar que un fin 2022-08-19 gana sobre una fecha 2022-07-15, que sin calendario se usa la fecha de la calificación, y que sin ninguna de las dos ambos quedan `null`.
 
 ## 3. Ficha y descarga
 

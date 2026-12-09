@@ -45,13 +45,17 @@ final class CalificacionRepository
                    calificacion.archivado,
                    calificacion.nota_final,
                    calificacion.crec,
-                   calificacion.fecha
+                   calificacion.fecha,
+                   calendario.fin AS calendario_fin
             FROM disposicion
             INNER JOIN planificacion ON planificacion.id = disposicion.planificacion
             INNER JOIN asignatura ON asignatura.id = disposicion.asignatura
             LEFT JOIN calificacion
                 ON calificacion.disposicion = disposicion.id
                AND calificacion.alumno = :alumno_id
+            LEFT JOIN curso ON curso.id = calificacion.curso
+            LEFT JOIN comision ON comision.id = curso.comision
+            LEFT JOIN calendario ON calendario.id = comision.calendario
             WHERE planificacion.plan = :plan_id
             ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
                      CAST(planificacion.semestre AS UNSIGNED) ASC,
@@ -84,6 +88,7 @@ final class CalificacionRepository
                     'nota_final' => $row['nota_final'],
                     'crec' => $row['crec'],
                     'fecha' => $row['fecha'],
+                    'calendario_fin' => $row['calendario_fin'],
                 ];
             }
         }

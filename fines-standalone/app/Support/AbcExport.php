@@ -394,7 +394,7 @@ final class AbcExport
     /** @param array<string, mixed>|null $calificacion */
     private static function mes(?array $calificacion): ?int
     {
-        $fecha = self::fechaValida($calificacion);
+        $fecha = self::fechaAprobacion($calificacion);
 
         return $fecha === null ? null : (int) $fecha[2];
     }
@@ -402,18 +402,35 @@ final class AbcExport
     /** @param array<string, mixed>|null $calificacion */
     private static function anioAprobacion(?array $calificacion): ?int
     {
-        $fecha = self::fechaValida($calificacion);
+        $fecha = self::fechaAprobacion($calificacion);
 
         return $fecha === null ? null : (int) $fecha[1];
     }
 
-    /** @param array<string, mixed>|null $calificacion */
-    private static function fechaValida(?array $calificacion): ?array
+    /**
+     * El fin del calendario del curso tiene prioridad.
+     * Si no hay curso o esa fecha no es válida, se usa calificacion.fecha.
+     *
+     * @param array<string, mixed>|null $calificacion
+     * @return array<int, string>|null
+     */
+    private static function fechaAprobacion(?array $calificacion): ?array
     {
         if ($calificacion === null) {
             return null;
         }
-        $fecha = trim((string) ($calificacion['fecha'] ?? ''));
+        $calendario = self::fechaTexto($calificacion['calendario_fin'] ?? null);
+        if ($calendario !== null) {
+            return $calendario;
+        }
+
+        return self::fechaTexto($calificacion['fecha'] ?? null);
+    }
+
+    /** @return array<int, string>|null */
+    private static function fechaTexto(mixed $valor): ?array
+    {
+        $fecha = trim((string) $valor);
         if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $parte) !== 1) {
             return null;
         }
