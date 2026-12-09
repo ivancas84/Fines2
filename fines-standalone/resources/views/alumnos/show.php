@@ -200,7 +200,12 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
         <h1><?= e($personaLabel ?: 'Alumno') ?></h1>
         <p class="text-secondary mb-0">DNI <?= e($v($persona, 'numero_documento')) ?></p>
     </div>
-    <a class="btn btn-outline-secondary" href="<?= e(url('/personas')) ?>">Volver</a>
+    <div class="d-flex flex-wrap gap-2">
+        <?php if ($alumno !== null) : ?>
+            <button class="btn btn-outline-primary" type="button" id="exportar-abc" data-url="<?= e(url('/personas/' . $persona['id'] . '/alumno/abc.json')) ?>">Exportar para ABC</button>
+        <?php endif; ?>
+        <a class="btn btn-outline-secondary" href="<?= e(url('/personas')) ?>">Volver</a>
+    </div>
 </div>
 
 <?php if (!empty($notice)) : ?>
@@ -527,3 +532,36 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
         </div>
     <?php endif; ?>
 </section>
+<?php if ($alumno !== null) : ?>
+<script>
+document.getElementById('exportar-abc')?.addEventListener('click', async () => {
+    const boton = document.getElementById('exportar-abc');
+    const respuesta = await fetch(boton.dataset.url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });
+    if (!respuesta.ok) {
+        window.alert('No se pudo armar la exportación.');
+        return;
+    }
+    const data = await respuesta.json();
+    const faltantes = Array.isArray(data.faltantes) ? data.faltantes : [];
+    if (faltantes.length > 0) {
+        const sigue = window.confirm('Faltan datos:\n- ' + faltantes.join('\n- ') + '\n\n¿Descargar igual?');
+        if (!sigue) {
+            return;
+        }
+    }
+    const texto = JSON.stringify(data.contenido, null, 2);
+    const archivo = new Blob([texto], { type: 'application/json;charset=utf-8' });
+    const enlace = document.createElement('a');
+    enlace.href = URL.createObjectURL(archivo);
+    enlace.download = data.nombre_archivo || 'abc_sin_dni.json';
+    enlace.click();
+    URL.revokeObjectURL(enlace.href);
+    try {
+        await navigator.clipboard.writeText(texto);
+        window.alert('JSON copiado. Pegalo en el panel de la extensión en el sistema del ABC.');
+    } catch (error) {
+        window.alert('No se pudo copiar al portapapeles. El archivo se descargó igual.');
+    }
+});
+</script>
+<?php endif; ?>

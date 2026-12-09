@@ -16,7 +16,7 @@ final class PersonaRepository
     {
         $stmt = $this->pdo->prepare("
             SELECT id, nombres, apellidos, numero_documento, cuil1, cuil2, sexo,
-                   dia_nacimiento, mes_nacimiento, anio_nacimiento, telefono, codigo_area,
+                   fecha_nacimiento, dia_nacimiento, mes_nacimiento, anio_nacimiento, telefono, codigo_area,
                    email, email_abc, lugar_nacimiento, nacionalidad, descripcion_domicilio,
                    departamento, localidad, partido, enlace_documentacion
             FROM persona

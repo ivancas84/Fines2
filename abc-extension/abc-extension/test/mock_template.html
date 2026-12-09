@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>MOCK – Sistema de Títulos (sólo pruebas)</title>
+<style>
+body{font-family:Arial;font-size:11px;background:#e5e5e5}
+#contenedor{width:780px;margin:auto;background:#fff;padding:8px}
+#menu a{margin-right:20px}
+#nuevoDialog{position:fixed;top:120px;left:200px;width:520px;background:#fff;border:2px solid #333;padding:8px;z-index:10}
+#table_materias td,#table_materias th{border:1px solid #ccc;padding:2px}
+.grupo td{background:#ddd}
+</style>
+<script>
+/* jQuery falso: registra llamadas para que el test verifique el puente (page-bridge.js) */
+window.__jq=[];window.__clicks=[];window.__submits=0;
+window.jQuery=function(el){return{
+  trigger:function(e){window.__jq.push(['trigger',el.id,e]);return this;},
+  hasClass:function(c){return el.classList.contains(c);},
+  datepicker:function(a,v){window.__jq.push(['datepicker',el.id,a,v]);return this;}};};
+window.jQuery.fn={datepicker:function(){}};
+window.__changes={};
+document.addEventListener('change',function(e){var id=e.target.id;window.__changes[id]=(window.__changes[id]||0)+1;},true);
+document.addEventListener('submit',function(e){window.__submits++;e.preventDefault();},true);
+function toggleTextual(id){var c=document.getElementById('checkTextual'+id);document.getElementById('nuevoTextual'+id).style.display=c.checked?'':'none';document.getElementById('nuevoDecimal'+id).style.display=c.checked?'none':'';}
+var ABM=%%ABM%%, NOTAS=%%NOTAS%%, NOTASDJ=%%NOTASDJ%%, NOTASG=%%NOTASG%%;
+/* simula carga por ajax dentro de #framePrincipal y el diálogo jQuery-UI */
+function abrirNuevo(){ var d=document.createElement('div'); d.innerHTML=ABM; document.body.appendChild(d.firstChild);
+  document.getElementById('buscarAlumno').addEventListener('click',function(){
+    window.__clicks.push('buscarAlumno');
+    var dni=document.getElementById('documentoAbm').value;
+    setTimeout(function(){
+      document.getElementById('alumnoDatos').style.display='';
+      if(dni==='30111222'){ // alumno existente: todo bloqueado + mensaje
+        var f={apellidoAbm:'RODRIGUEZ',nombreAbm:'MARCOS ESTEBAN',fechaNacimientoAbm:'10/10/1990',ciudadNacimientoAbm:'QUILMES'};
+        for(var k in f) document.getElementById(k).value=f[k];
+        document.getElementById('sexoAbm').value='M';
+        document.getElementById('msgExistente').textContent='No podrá modificar sus datos personales. Ante cualquier error comunicarse con la rama.';
+        ['apellidoAbm','nombreAbm','idNacionalidadAbm','sexoAbm','fechaNacimientoAbm','ciudadNacimientoAbm','idProvinciaAbm','provinciaNacimientoAbm','documentoAbm','idTipoDocumentoAbm'].forEach(function(id){document.getElementById(id).disabled=true;});
+      }
+    },200);
+  });
+}
+/* en el mock, con nacionalidad OTRA se oculta la lista de provincias y aparece el texto libre */
+function cambioNacionalidad(){var otra=document.getElementById('idNacionalidadAbm').value==='0';
+  document.getElementById('idProvinciaAbm').style.display=otra?'none':'';document.getElementById('provinciaNacimientoAbm').style.display=otra?'':'none';}
+function cerrarNuevo(){var d=document.getElementById('nuevoDialog'); if(d) d.remove();}
+function abrirNotas(){ document.getElementById('framePrincipal').innerHTML=NOTAS; }
+function abrirNotasDj(){ document.getElementById('framePrincipal').innerHTML=NOTASDJ; }
+function abrirNotasG(){ document.getElementById('framePrincipal').innerHTML=NOTASG; }
+</script></head>
+<body><div id="contenedor">
+<h3>SISTEMA DE TÍTULOS (MOCK DE PRUEBA)</h3>
+<div id="menu"><a href="#" id="m-nuevo" onclick="abrirNuevo();return false">Nuevo</a><a href="#" id="m-notas" onclick="abrirNotas();return false">Ver notas FINES 2</a><a href="#" id="m-notas-dj" onclick="abrirNotasDj();return false">Ver notas DEJAyAM</a><a href="#" id="m-notas-g" onclick="abrirNotasG();return false">Ver notas FINES 2 Gestión</a><a href="#" id="m-cerrar" onclick="cerrarNuevo();return false">Cerrar diálogo</a></div>
+<div id="framePrincipal"><p>Administración de títulos</p></div>
+</div></body></html>

@@ -20,7 +20,7 @@ define("CALENDARIO_ID_ACTUAL", "202602022327");
 define("CALENDARIO_ID_ANTERIOR", "202508131824");
 define("DOCENTES_PATH", "/home/planfi10/domains/planfines2.com.ar/public_html/upload2/docentes.json");
 define("TOMAS_PATH", "/home/planfi10/domains/planfines2.com.ar/public_html/Tomas/"); //crear subdirectorio con el id del calendario
-//define("TOMAS_PATH", "C:\\xampp\\htdocs\\Fines2\\Tomas\\"); //crear subdirectorio con el id del calendario
+//define("TOMAS_PATH", "C:\\laragon\\www\\Fines2\\Tomas\\"); //crear subdirectorio con el id del calendario
 define("IMAGES_PATH", "/home/planfi10/domains/planfines2.com.ar/public_html/images/"); //crear subdirectorio con el id del calendario
 
 define("EMAIL_DOCENTES_HOST", "mail.planfines2.com.ar");

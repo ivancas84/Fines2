@@ -5,10 +5,10 @@ Sistema independiente para emitir, validar y descargar constancias PDF.
 ## Instalacion local
 
 ```powershell
-cd C:\xampp\htdocs\Fines2\constancias-standalone
+cd C:\laragon\www\Fines2\constancias-standalone
 composer install
 Copy-Item .env.example .env
-Get-Content database\schema.sql | & 'C:\xampp\mysql\bin\mysql.exe' -uroot planfi10_20204
+Get-Content database\schema.sql | & 'C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysql.exe' -uroot planfi10_20204
 ```
 
 Si el servidor no permite ejecutar Composer, subir tambien el directorio `vendor/` completo.

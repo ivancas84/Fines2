@@ -15,7 +15,7 @@ Aplicacion PHP liviana para administrar la base Fines sin depender de WordPress.
 ## Instalacion local
 
 ```powershell
-cd C:\xampp\htdocs\Fines2\fines-standalone
+cd C:\laragon\www\Fines2\fines-standalone
 composer install
 ```
 
@@ -39,7 +39,7 @@ Desde la ficha del alumno, `fines-standalone` abre los formularios de `abcconsta
 Crear las tablas de login:
 
 ```powershell
-Get-Content database\login_tables.sql | & 'C:\xampp\mysql\bin\mysql.exe' -uroot planfi10_20204
+Get-Content database\login_tables.sql | & 'C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysql.exe' -uroot planfi10_20204
 ```
 
 El acceso se realiza exclusivamente mediante Google OAuth. El correo de Google debe existir en `fines_app_users`, estar activo y tener `establecimiento_id = 1`.
@@ -53,7 +53,7 @@ VALUES (1, 'Nombre Apellido', 'correo@gmail.com', NULL, 'operador', 1);
 
 En instalaciones antiguas donde `password_hash` todavía sea obligatorio, usar una cadena vacía en lugar de `NULL`. La aplicación no consulta esa columna.
 
-## URL local con XAMPP
+## URL local con Laragon
 
 ```text
 http://localhost/Fines2/fines-standalone/public/login

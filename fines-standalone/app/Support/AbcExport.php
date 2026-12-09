@@ -1,0 +1,426 @@
+<?php
+
+declare(strict_types=1);
+
+namespace FinesApp\Support;
+
+/**
+ * Arma el JSON versión 1 de abc-extension/FORMATO_JSON.md.
+ * No lee ni escribe la base.
+ */
+final class AbcExport
+{
+    private const ESTABLECIMIENTO = 'ESTE ESTABLECIMIENTO';
+    private const ESTABLECIMIENTO_EQUIVALENCIA = 'DISP. N° 21/22';
+
+    /** @var array<string, string> */
+    private const NOMBRES_PLAN = [
+        '723' => 'BACHILLER (FINES 2) ORIENTADO EN CIENCIAS SOCIALES - RESOLUCIÓN N° 6.321/95',
+        '724' => 'BACHILLER (FINES 2) ORIENTADO EN GESTIÓN Y ADMINISTRACIÓN RESOLUCIÓN N° 6.321/95',
+        '4878' => '01 - DEJAyAM - BACHILLER EN CIENCIAS SOCIALES. RESOLUCIÓN Nº2993/22 - 3463/22',
+    ];
+
+    /**
+     * @param array<string, mixed> $persona
+     * @param array<string, mixed> $alumno
+     * @param list<array<string, mixed>> $disposiciones
+     * @return array{faltantes: list<string>, nombre_archivo: string, contenido: array<string, mixed>}
+     */
+    public static function build(array $persona, array $alumno, array $disposiciones): array
+    {
+        $alumnoJson = self::alumno($persona);
+        $planJson = self::plan($alumno);
+        $codigo = $planJson['codigo_abc'];
+        $materias = [];
+        $faltantes = [];
+
+        if ($alumnoJson['dni'] === '') {
+            $faltantes[] = 'DNI';
+        }
+        if ($alumnoJson['apellido'] === '') {
+            $faltantes[] = 'Apellido';
+        }
+        if ($alumnoJson['nombre'] === '') {
+            $faltantes[] = 'Nombre';
+        }
+        if (!is_string($codigo)) {
+            $faltantes[] = 'Plan';
+        }
+
+        $planId = trim((string) ($alumno['plan'] ?? ''));
+        if ($planId !== '' && is_string($codigo)) {
+            foreach ($disposiciones as $disposicion) {
+                if (trim((string) ($disposicion['plan_id'] ?? $planId)) !== $planId) {
+                    continue;
+                }
+                $materia = self::materia($disposicion, $alumno, $codigo);
+                if ($materia === null) {
+                    continue;
+                }
+                if ($materia['anio'] === null) {
+                    $faltantes[] = 'Año de cursada de ' . (string) $materia['nombre'];
+                }
+                $materias[] = $materia;
+            }
+        }
+
+        $dni = $alumnoJson['dni'];
+
+        return [
+            'faltantes' => $faltantes,
+            'nombre_archivo' => $dni !== '' ? 'abc_' . $dni . '.json' : 'abc_sin_dni.json',
+            'contenido' => [
+                'version' => 1,
+                'alumno' => $alumnoJson,
+                'plan' => $planJson,
+                'materias' => $materias,
+            ],
+        ];
+    }
+
+    /**
+     * @param list<array<string, mixed>> $calificaciones
+     * @return array<string, mixed>|null
+     */
+    public static function elegirCalificacion(array $calificaciones): ?array
+    {
+        if ($calificaciones === []) {
+            return null;
+        }
+
+        usort($calificaciones, static function (array $a, array $b): int {
+            $archivado = ((int) ($a['archivado'] ?? 0)) <=> ((int) ($b['archivado'] ?? 0));
+            if ($archivado !== 0) {
+                return $archivado;
+            }
+            $aprobada = self::esAprobada($b) <=> self::esAprobada($a);
+            if ($aprobada !== 0) {
+                return $aprobada;
+            }
+            $nota = ((float) ($b['nota_final'] ?? 0)) <=> ((float) ($a['nota_final'] ?? 0));
+            if ($nota !== 0) {
+                return $nota;
+            }
+
+            return strcmp((string) ($b['id'] ?? ''), (string) ($a['id'] ?? ''));
+        });
+
+        return $calificaciones[0];
+    }
+
+    /** @param array<string, mixed> $persona */
+    private static function alumno(array $persona): array
+    {
+        $dni = preg_replace('/\D+/', '', (string) ($persona['numero_documento'] ?? '')) ?? '';
+
+        return [
+            'tipo_documento' => 'DNI',
+            'dni' => $dni,
+            'apellido' => trim((string) ($persona['apellidos'] ?? '')),
+            'nombre' => trim((string) ($persona['nombres'] ?? '')),
+            'sexo' => self::sexo($persona['sexo'] ?? null),
+            'fecha_nacimiento' => self::fechaNacimiento($persona),
+            'nacionalidad' => self::nacionalidad($persona['nacionalidad'] ?? null),
+            'ciudad_nacimiento' => trim((string) ($persona['lugar_nacimiento'] ?? '')),
+            'provincia_nacimiento' => '',
+        ];
+    }
+
+    /** @param array<string, mixed> $alumno */
+    private static function plan(array $alumno): array
+    {
+        $codigo = trim((string) ($alumno['plan_codigo_abc'] ?? ''));
+        if ($codigo !== '' && isset(self::NOMBRES_PLAN[$codigo])) {
+            return [
+                'nombre' => self::NOMBRES_PLAN[$codigo],
+                'codigo_abc' => $codigo,
+            ];
+        }
+
+        $orientacion = trim((string) ($alumno['plan_orientacion'] ?? ''));
+
+        return [
+            'nombre' => $orientacion,
+            'codigo_abc' => null,
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $disposicion
+     * @param array<string, mixed> $alumno
+     * @return array<string, mixed>|null
+     */
+    private static function materia(array $disposicion, array $alumno, string $codigo): ?array
+    {
+        $calificaciones = $disposicion['calificaciones'] ?? [];
+        if (!is_array($calificaciones)) {
+            $calificaciones = [];
+        }
+        /** @var list<array<string, mixed>> $filas */
+        $filas = array_values(array_filter($calificaciones, 'is_array'));
+        $elegida = self::elegirCalificacion($filas);
+        $anioPlan = trim((string) ($disposicion['anio'] ?? ''));
+        $semestre = trim((string) ($disposicion['semestre'] ?? ''));
+        $equivalencia = self::esEquivalencia($alumno, $anioPlan, $semestre);
+        if (!$equivalencia && ($elegida === null || !self::esAprobada($elegida))) {
+            return null;
+        }
+
+        $anio = in_array($anioPlan, ['1', '2', '3'], true) ? (int) $anioPlan : null;
+        $modulo = null;
+        if ($codigo === '4878' && $anio !== null && in_array($semestre, ['1', '2'], true)) {
+            $modulo = ($anio - 1) * 2 + (int) $semestre;
+        }
+        $asignatura = trim((string) ($disposicion['asignatura'] ?? ''));
+        $nombre = self::nombreMateria($codigo, $anio, $codigo === '4878' ? $modulo : null, $asignatura);
+
+        $materia = [
+            'id_planfines' => (string) ($disposicion['id'] ?? ''),
+            'anio' => $anio,
+            'nombre' => $nombre,
+            'calificacion' => $equivalencia ? 'APROBADO' : self::calificacion($elegida ?? []),
+            'condicion' => $equivalencia ? 'EQUIVALENCIA' : 'REGULAR',
+            'mes' => self::mes($elegida),
+            'anio_aprobacion' => self::anioAprobacion($elegida),
+            'establecimiento' => $equivalencia ? self::ESTABLECIMIENTO_EQUIVALENCIA : self::ESTABLECIMIENTO,
+            'codigo_abc' => null,
+        ];
+        if ($codigo === '4878') {
+            $materia = [
+                'id_planfines' => $materia['id_planfines'],
+                'anio' => $materia['anio'],
+                'modulo' => $modulo,
+                'nombre' => $materia['nombre'],
+                'calificacion' => $materia['calificacion'],
+                'condicion' => $materia['condicion'],
+                'mes' => $materia['mes'],
+                'anio_aprobacion' => $materia['anio_aprobacion'],
+                'establecimiento' => $materia['establecimiento'],
+                'codigo_abc' => null,
+            ];
+        }
+
+        return $materia;
+    }
+
+    /** @param array<string, mixed> $calificacion */
+    private static function esAprobada(array $calificacion): bool
+    {
+        if ($calificacion === []) {
+            return false;
+        }
+        $nota = $calificacion['nota_final'] ?? null;
+        if ($nota !== null && $nota !== '' && (float) $nota >= 7) {
+            return true;
+        }
+        $crec = $calificacion['crec'] ?? null;
+
+        return $crec !== null && $crec !== '' && (float) $crec >= 4;
+    }
+
+    /** @param array<string, mixed> $calificacion */
+    private static function calificacion(array $calificacion): int|string
+    {
+        $nota = $calificacion['nota_final'] ?? null;
+        if ($nota !== null && $nota !== '' && (float) $nota >= 7) {
+            return (int) round((float) $nota);
+        }
+
+        return 'APROBADO';
+    }
+
+    /** @param array<string, mixed> $alumno */
+    private static function esEquivalencia(array $alumno, string $anio, string $semestre): bool
+    {
+        $anioIngreso = trim((string) ($alumno['anio_ingreso'] ?? ''));
+        if ($anioIngreso === '' || $anio === '') {
+            return false;
+        }
+        $semestreIngreso = trim((string) ($alumno['semestre_ingreso'] ?? ''));
+        $tramoIngreso = $anioIngreso . ($semestreIngreso !== '' ? $semestreIngreso : '1');
+        $tramo = $anio . $semestre;
+
+        return $tramo !== '' && $tramo < $tramoIngreso;
+    }
+
+    private static function nombreMateria(string $codigo, ?int $anio, ?int $modulo, string $asignatura): string
+    {
+        if ($anio === null || $asignatura === '' || !isset(self::catalogo()[$codigo][$anio])) {
+            return $asignatura;
+        }
+        $firma = self::firma($asignatura);
+        $coincidencias = [];
+        foreach (self::catalogo()[$codigo][$anio] as $entrada) {
+            if ($codigo === '4878' && $modulo !== $entrada['modulo']) {
+                continue;
+            }
+            if ($firma === $entrada['firma']) {
+                $coincidencias[$entrada['nombre']] = true;
+            }
+        }
+        if (count($coincidencias) === 1) {
+            return (string) array_key_first($coincidencias);
+        }
+
+        return $asignatura;
+    }
+
+    /** @return array<string, array<int, list<array{nombre: string, modulo: ?int, firma: string}>>> */
+    private static function catalogo(): array
+    {
+        static $catalogo = null;
+        if ($catalogo !== null) {
+            return $catalogo;
+        }
+
+        $porAnio = static function (array $anios): array {
+            $salida = [];
+            foreach ($anios as $anio => $nombres) {
+                foreach ($nombres as $nombre) {
+                    $salida[$anio][] = [
+                        'nombre' => $nombre,
+                        'modulo' => null,
+                        'firma' => self::firma($nombre),
+                    ];
+                }
+            }
+
+            return $salida;
+        };
+
+        $catalogo = [
+            '723' => $porAnio([
+                1 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'HISTORIA Y GEOGRAFÍA', 'EDUCACIÓN CÍVICA', 'BIOLOGÍA', 'INFORMÁTICA', 'SOCIOLOGÍA', 'PSICOLOGÍA', 'ECONOMÍA SOCIAL'],
+                2 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'HISTORIA Y GEOGRAFÍA', 'FÍSICA', 'INFORMÁTICA', 'CIENCIAS POLÍTICAS', 'METODOLOGÍA DE LA INVESTIGACIÓN', 'POLÍTICAS PÚBLICAS Y DERECHOS HUMANOS', 'ESTADO Y POLÍTICAS PÚBLICAS'],
+                3 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'PROBLEMÁTICA SOCIAL CONTEMPORÁNEA', 'QUÍMICA', 'INFORMÁTICA', 'FILOSOFÍA', 'COMUNICACIÓN Y MEDIOS', 'ESTADO Y NUEVOS MOVIMIENTOS SOCIALES', 'DISEÑO Y DESARROLLO DE PROYECTOS'],
+            ]),
+            '724' => $porAnio([
+                1 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'HISTORIA Y GEOGRAFÍA', 'EDUCACIÓN CÍVICA', 'BIOLOGÍA', 'INFORMÁTICA', 'CONTABILIDAD', 'ORGANIZACIÓN Y ADMINISTRACIÓN DE EMPRESAS', 'ECONOMÍA APLICADA I'],
+                2 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'HISTORIA Y GEOGRAFÍA', 'FÍSICA', 'INFORMÁTICA', 'DERECHO', 'ADMINISTRACIÓN DE PERSONAL', 'PLANIFICACIÓN Y GESTIÓN DE EMPRENDIMIENTOS', 'ECONOMÍA APLICADA II'],
+                3 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'PROBLEMÁTICA SOCIAL CONTEMPORANEA', 'QUÍMICA', 'INFORMÁTICA', 'LEGISLACIÓN IMPOSITIVA', 'ECONOMÍA', 'SISTEMA DE INFORMACIÓN CONTABLE', 'PRÁCTICA CONTABLE LABORAL E IMPOSITIVA'],
+            ]),
+            '4878' => [],
+        ];
+
+        $dejayam = [
+            1 => ['M1 - CIENCIAS SOCIALES 1', 'M1 - PRÁCTICAS DEL LENGUAJE 1', 'M1 - BIOLOGÍA Y AMBIENTE', 'M1 - MATEMÁTICA 1', 'M1 - LENGUA ADICIONAL 1', 'M1 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 1', 'M1 - EDUCACIÓN FÍSICA 1', 'M1 - EDUCACIÓN ARTÍSTICA 1', 'M1 - SOCIOLOGÍA 1', 'M1 - PSICOLOGÍA DEL DESARROLLO', 'M2 - CIENCIAS SOCIALES 2', 'M2 - PRÁCTICAS DEL LENGUAJE 2', 'M2 - BIOLOGÍA Y SALUD', 'M2 - MATEMÁTICA 2', 'M2 - LENGUA ADICIONAL 2', 'M2 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 2', 'M2 - EDUCACIÓN FÍSICA 2', 'M2 - EDUCACIÓN ARTÍSTICA 2', 'M2 - SOCIOLOGÍA 2', 'M2 - PSICOLOGÍA SOCIAL E INSTITUCIONAL'],
+            2 => ['M3 - CIENCIAS SOCIALES 3', 'M3 - PRÁCTICAS DEL LENGUAJE 3', 'M3 - FÍSICA Y FENÓMENOS NATURALES', 'M3 - MATEMÁTICA 3', 'M3 - LENGUA ADICIONAL 3', 'M3 - CIUDADANÍA, SOCIEDAD Y CULTURA', 'M3 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 3', 'M3 - EDUCACIÓN FÍSICA 3', 'M3 - EDUCACIÓN ARTÍSTICA 3', 'M3 - DERECHOS HUMANOS 1', 'M3 - METODOLOGÍA DE LA INVESTIGACIÓN 1', 'M4 - CIENCIAS SOCIALES 4', 'M4 - PRÁCTICAS DEL LENGUAJE 4', 'M4 - FÍSICA Y PROCESOS PRODUCTIVOS', 'M4 - MATEMÁTICA 4', 'M4 - LENGUA ADICIONAL 4', 'M4 - RELACIONES LABORALES Y ORIENTACIÓN PROFESIONAL', 'M4 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 4', 'M4 - EDUCACIÓN FÍSICA 4', 'M4 - EDUCACIÓN ARTÍSTICA 4', 'M4 - DERECHOS HUMANOS 2', 'M4 - METODOLOGÍA DE LA INVESTIGACIÓN 2'],
+            3 => ['M5 - PROBLEMÁTICA SOCIAL ARGENTINA 1', 'M5 - PRÁCTICAS DEL LENGUAJE 5', 'M5 - QUÍMICA Y TECNOLOGÍAS', 'M5 - MATEMÁTICA 5', 'M5 - LENGUA ADICIONAL 5', 'M5 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 5', 'M5 - EDUCACIÓN FÍSICA 5', 'M5 - EDUCACIÓN ARTÍSTICA 5', 'M5 - FILOSOFÍA 1', 'M5 - COMUNICACIÓN Y CULTURA 1', 'M6 - PROBLEMÁTICA SOCIAL ARGENTINA 2', 'M6 - PRÁCTICAS DEL LENGUAJE 6', 'M6 - QUÍMICA Y SOCIEDAD', 'M6 - MATEMÁTICA 6', 'M6 - LENGUA ADICIONAL 6', 'M6 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 6', 'M6 - EDUCACIÓN FÍSICA 6', 'M6 - EDUCACIÓN ARTÍSTICA 6', 'M6 - FILOSOFÍA 2', 'M6 - COMUNICACIÓN Y CULTURA 2'],
+        ];
+        foreach ($dejayam as $anio => $nombres) {
+            foreach ($nombres as $nombre) {
+                $modulo = null;
+                if (preg_match('/^M([1-6])\s-/', $nombre, $coincide) === 1) {
+                    $modulo = (int) $coincide[1];
+                }
+                $catalogo['4878'][$anio][] = [
+                    'nombre' => $nombre,
+                    'modulo' => $modulo,
+                    'firma' => self::firma($nombre),
+                ];
+            }
+        }
+
+        return $catalogo;
+    }
+
+    private static function firma(string $nombre): string
+    {
+        $texto = mb_strtoupper(trim($nombre), 'UTF-8');
+        $texto = strtr($texto, ['Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U', 'Ü' => 'U']);
+        $texto = preg_replace('/[^A-Z0-9Ñ]+/u', ' ', $texto) ?? '';
+        $tokens = preg_split('/\s+/u', trim($texto), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $palabras = [];
+        $numeros = [];
+        foreach ($tokens as $token) {
+            if (preg_match('/^M[1-6]$/', $token) === 1) {
+                continue;
+            }
+            if (preg_match('/^\d+$/', $token) === 1 || $token === 'I' || $token === 'II') {
+                $numeros[] = $token;
+                continue;
+            }
+            $palabras[] = $token;
+        }
+        sort($palabras);
+        sort($numeros);
+
+        return implode(' ', $palabras) . '|' . implode(' ', $numeros);
+    }
+
+    private static function sexo(mixed $sexo): string
+    {
+        return match ((string) $sexo) {
+            '1' => 'M',
+            '2' => 'F',
+            '3' => 'X',
+            default => '',
+        };
+    }
+
+    /** @param array<string, mixed> $persona */
+    private static function fechaNacimiento(array $persona): string
+    {
+        $dia = (int) ($persona['dia_nacimiento'] ?? 0);
+        $mes = (int) ($persona['mes_nacimiento'] ?? 0);
+        $anio = (int) ($persona['anio_nacimiento'] ?? 0);
+        if ($dia >= 1 && $mes >= 1 && $anio >= 1 && checkdate($mes, $dia, $anio)) {
+            return sprintf('%04d-%02d-%02d', $anio, $mes, $dia);
+        }
+        $fecha = trim((string) ($persona['fecha_nacimiento'] ?? ''));
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $parte) === 1
+            && checkdate((int) $parte[2], (int) $parte[3], (int) $parte[1])) {
+            return $fecha;
+        }
+
+        return '';
+    }
+
+    private static function nacionalidad(mixed $valor): string
+    {
+        $texto = trim((string) $valor);
+        if ($texto === '') {
+            return '';
+        }
+        $normal = mb_strtoupper($texto, 'UTF-8');
+        $normal = strtr($normal, ['Á' => 'A', 'É' => 'E', 'Í' => 'I', 'Ó' => 'O', 'Ú' => 'U']);
+        if ($normal === 'ARGENTINA' || $normal === 'ARGENTINO') {
+            return 'ARGENTINA';
+        }
+
+        return 'OTRA';
+    }
+
+    /** @param array<string, mixed>|null $calificacion */
+    private static function mes(?array $calificacion): ?int
+    {
+        $fecha = self::fechaValida($calificacion);
+
+        return $fecha === null ? null : (int) $fecha[2];
+    }
+
+    /** @param array<string, mixed>|null $calificacion */
+    private static function anioAprobacion(?array $calificacion): ?int
+    {
+        $fecha = self::fechaValida($calificacion);
+
+        return $fecha === null ? null : (int) $fecha[1];
+    }
+
+    /** @param array<string, mixed>|null $calificacion */
+    private static function fechaValida(?array $calificacion): ?array
+    {
+        if ($calificacion === null) {
+            return null;
+        }
+        $fecha = trim((string) ($calificacion['fecha'] ?? ''));
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $fecha, $parte) !== 1) {
+            return null;
+        }
+        if (!checkdate((int) $parte[2], (int) $parte[3], (int) $parte[1])) {
+            return null;
+        }
+
+        return $parte;
+    }
+}

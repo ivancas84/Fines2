@@ -12,6 +12,7 @@ use FinesApp\Integrations\ProgramaFines\ProgramaFinesClient;
 use FinesApp\Integrations\ProgramaFines\ProgramaFinesMapper;
 use FinesApp\Integrations\ProgramaFines\ProgramaFinesSession;
 use FinesApp\Repositories\AlumnoComisionRepository;
+use FinesApp\Support\AbcExport;
 use FinesApp\Repositories\AlumnoRepository;
 use FinesApp\Repositories\CalificacionRepository;
 use FinesApp\Repositories\DetallePersonaRepository;
@@ -81,6 +82,38 @@ final class AlumnoController extends Controller
             'error' => flash('error'),
             'programaFines' => $programaFines,
         ]);
+    }
+
+    public function exportarAbc(Request $request, array $vars = []): void
+    {
+        $this->requireLogin();
+        $personaId = (string) ($vars['id'] ?? '');
+        $persona = (new PersonaRepository($this->pdo))->find($personaId);
+        if ($persona === null) {
+            throw new \RuntimeException('No se encontro la persona solicitada.');
+        }
+
+        $alumno = (new AlumnoRepository($this->pdo))->byPersona($personaId) ?? [];
+        $planId = trim((string) ($alumno['plan'] ?? ''));
+        $lectura = [
+            'plan_codigo_abc' => null,
+            'plan_orientacion' => (string) ($alumno['plan_orientacion'] ?? ''),
+            'disposiciones' => [],
+        ];
+        if ($planId !== '' && trim((string) ($alumno['id'] ?? '')) !== '') {
+            $lectura = (new CalificacionRepository($this->pdo))->disposicionesParaAbc((string) $alumno['id'], $planId);
+        }
+
+        $exportacion = AbcExport::build($persona, [
+            'plan' => $planId,
+            'plan_codigo_abc' => $lectura['plan_codigo_abc'],
+            'plan_orientacion' => $lectura['plan_orientacion'],
+            'anio_ingreso' => (string) ($alumno['anio_ingreso'] ?? ''),
+            'semestre_ingreso' => (string) ($alumno['semestre_ingreso'] ?? ''),
+        ], $lectura['disposiciones']);
+
+        header('Cache-Control: no-store');
+        Response::json($exportacion);
     }
 
     public function actualizarProgramaFines(Request $request, array $vars = []): void

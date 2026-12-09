@@ -12,6 +12,91 @@ final class CalificacionRepository
     {
     }
 
+    /**
+     * Disposiciones del plan con todas las calificaciones del alumno.
+     * AbcExport elige la fila. Esta consulta no escribe.
+     *
+     * @return array{plan_codigo_abc: ?string, plan_orientacion: string, disposiciones: list<array<string, mixed>>}
+     */
+    public function disposicionesParaAbc(string $alumnoId, string $planId): array
+    {
+        $planStmt = $this->pdo->prepare('
+            SELECT codigo_abc, orientacion
+            FROM plan
+            WHERE id = :plan_id
+        ');
+        $planStmt->execute(['plan_id' => $planId]);
+        $plan = $planStmt->fetch();
+        if ($plan === false) {
+            return [
+                'plan_codigo_abc' => null,
+                'plan_orientacion' => '',
+                'disposiciones' => [],
+            ];
+        }
+
+        $stmt = $this->pdo->prepare('
+            SELECT disposicion.id AS disposicion_id,
+                   planificacion.plan AS plan_id,
+                   planificacion.anio,
+                   planificacion.semestre,
+                   asignatura.nombre AS asignatura,
+                   calificacion.id AS calificacion_id,
+                   calificacion.archivado,
+                   calificacion.nota_final,
+                   calificacion.crec,
+                   calificacion.fecha
+            FROM disposicion
+            INNER JOIN planificacion ON planificacion.id = disposicion.planificacion
+            INNER JOIN asignatura ON asignatura.id = disposicion.asignatura
+            LEFT JOIN calificacion
+                ON calificacion.disposicion = disposicion.id
+               AND calificacion.alumno = :alumno_id
+            WHERE planificacion.plan = :plan_id
+            ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
+                     CAST(planificacion.semestre AS UNSIGNED) ASC,
+                     asignatura.nombre ASC,
+                     disposicion.id ASC,
+                     calificacion.id ASC
+        ');
+        $stmt->execute([
+            'alumno_id' => $alumnoId,
+            'plan_id' => $planId,
+        ]);
+
+        $disposiciones = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $id = (string) $row['disposicion_id'];
+            if (!isset($disposiciones[$id])) {
+                $disposiciones[$id] = [
+                    'id' => $id,
+                    'plan_id' => (string) $row['plan_id'],
+                    'anio' => (string) ($row['anio'] ?? ''),
+                    'semestre' => (string) ($row['semestre'] ?? ''),
+                    'asignatura' => (string) ($row['asignatura'] ?? ''),
+                    'calificaciones' => [],
+                ];
+            }
+            if ($row['calificacion_id'] !== null) {
+                $disposiciones[$id]['calificaciones'][] = [
+                    'id' => (string) $row['calificacion_id'],
+                    'archivado' => (int) $row['archivado'],
+                    'nota_final' => $row['nota_final'],
+                    'crec' => $row['crec'],
+                    'fecha' => $row['fecha'],
+                ];
+            }
+        }
+
+        $codigo = trim((string) ($plan['codigo_abc'] ?? ''));
+
+        return [
+            'plan_codigo_abc' => $codigo !== '' ? $codigo : null,
+            'plan_orientacion' => (string) ($plan['orientacion'] ?? ''),
+            'disposiciones' => array_values($disposiciones),
+        ];
+    }
+
     public function byAlumnoPlanTramo(string $alumnoId, string $planId, string $tramoIngreso): array
     {
         return $this->fetchByAlumno("

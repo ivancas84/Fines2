@@ -47,6 +47,7 @@ $app->get('/personas', [PersonaController::class, 'index']);
 $app->get('/personas/nueva', [PersonaController::class, 'createForm']);
 $app->post('/personas', [PersonaController::class, 'create']);
 $app->get('/personas/{id}/alumno', [AlumnoController::class, 'show']);
+$app->get('/personas/{id}/alumno/abc.json', [AlumnoController::class, 'exportarAbc']);
 $app->get('/personas/{id}/docente', [DocenteController::class, 'show']);
 $app->post('/personas/{id}', [AlumnoController::class, 'updatePersona']);
 $app->post('/personas/{id}/docente', [DocenteController::class, 'updatePersona']);

@@ -1,0 +1,290 @@
+{
+  "version": 1,
+  "alumno": {
+    "tipo_documento": "DNI",
+    "dni": "40123456",
+    "apellido": "GÓMEZ",
+    "nombre": "LUCÍA BELÉN",
+    "sexo": "F",
+    "fecha_nacimiento": "1998-03-21",
+    "nacionalidad": "ARGENTINA",
+    "ciudad_nacimiento": "LA PLATA",
+    "provincia_nacimiento": "BUENOS AIRES"
+  },
+  "plan": {
+    "nombre": "BACHILLER (FINES 2) ORIENTADO EN CIENCIAS SOCIALES - RESOLUCIÓN N° 6.321/95",
+    "codigo_abc": "723"
+  },
+  "materias": [
+    {
+      "id_planfines": "pf-101",
+      "anio": 1,
+      "nombre": "Lengua y Literatura",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-102",
+      "anio": 1,
+      "nombre": "Inglés",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-103",
+      "anio": 1,
+      "nombre": "Matemática",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 3,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-104",
+      "anio": 1,
+      "nombre": "Historia y Geografía",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 8,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-105",
+      "anio": 1,
+      "nombre": "Educación Cívica",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 9,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-106",
+      "anio": 1,
+      "nombre": "Biología",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 11,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-107",
+      "anio": 1,
+      "nombre": "Informática",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-108",
+      "anio": 1,
+      "nombre": "Sociología",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-109",
+      "anio": 1,
+      "nombre": "Psicología",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 6,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-110",
+      "anio": 1,
+      "nombre": "Economía Social",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 1,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "pf-201",
+      "anio": 2,
+      "nombre": "Lengua y Literatura",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-202",
+      "anio": 2,
+      "nombre": "Inglés",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-203",
+      "anio": 2,
+      "nombre": "Matemática",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 3,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-204",
+      "anio": 2,
+      "nombre": "Historia y Geografía",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 8,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-205",
+      "anio": 2,
+      "nombre": "Física",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 9,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-206",
+      "anio": 2,
+      "nombre": "Informática",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 11,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-207",
+      "anio": 2,
+      "nombre": "Ciencias Políticas",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-208",
+      "anio": 2,
+      "nombre": "Metodología de la Investigación",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-209",
+      "anio": 2,
+      "nombre": "Políticas Públicas y Derechos Humanos",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 6,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-210",
+      "anio": 2,
+      "nombre": "Estado y Políticas Públicas",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 1,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "pf-301",
+      "anio": 3,
+      "nombre": "Lengua y Literatura",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-302",
+      "anio": 3,
+      "nombre": "Inglés",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-303",
+      "anio": 3,
+      "nombre": "Matemática",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 3,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-304",
+      "anio": 3,
+      "nombre": "Problemática Social Contemporánea",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 8,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-305",
+      "anio": 3,
+      "nombre": "Química",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 9,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-306",
+      "anio": 3,
+      "nombre": "Informática",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 11,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-307",
+      "anio": 3,
+      "nombre": "Filosofía",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-308",
+      "anio": 3,
+      "nombre": "Comunicación y Medios",
+      "calificacion": 7.5,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-309",
+      "anio": 3,
+      "nombre": "Estado y Nuevos Movimientos Sociales",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 6,
+      "anio_aprobacion": 2025
+    },
+    {
+      "id_planfines": "pf-310",
+      "anio": 3,
+      "nombre": "Diseño y Desarrollo de Proyectos",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 1,
+      "anio_aprobacion": 2025
+    }
+  ]
+}

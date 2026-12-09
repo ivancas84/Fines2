@@ -13,7 +13,7 @@ Este proyecto consiste en un nuevo sistema de administración `fines-standalone`
 - `src/SqlOrganize/` y `src/SqlOrganizeMy/`: código auxiliar para automatizar schemas, modelos y acceso a datos.
 - `doc/fines.sql`: estructura y datos principales de administración Fines. Será la base principal de `fines-standalone`, a la cual se agregarán nuevas tablas para cumplir con los requerimientos solicitados.
 - `doc/wordpress.sql`: base WordPress, incluyendo tablas de SupportCandy, se usa como referencia.
-- `doc/cambios_wordpress.sql`: ajustes manuales aplicados sobre la base WordPress original.
+- `doc/cambios_wordpress.sql`: ajustes manuales aplicados sobre la base WordPress original, se usa como referencia.
 
 ## Stack de fines-standalone
 - PHP 8.2+ con `declare(strict_types=1)`.
@@ -40,11 +40,11 @@ Este proyecto consiste en un nuevo sistema de administración `fines-standalone`
 Trabajar desde:
 
 ```powershell
-cd C:\xampp\htdocs\Fines2\fines-standalone
+cd C:\laragon\www\Fines2\fines-standalone
 composer install
 ```
 
-Copiar `.env.example` a `.env` y ajustar la conexión si hace falta. La URL local esperada con XAMPP es:
+Copiar `.env.example` a `.env` y ajustar la conexión si hace falta. La URL local esperada con Laragon es:
 
 ```text
 http://localhost/Fines2/fines-standalone/public/login
@@ -53,7 +53,7 @@ http://localhost/Fines2/fines-standalone/public/login
 Para crear tablas propias de login:
 
 ```powershell
-Get-Content database\login_tables.sql | & 'C:\xampp\mysql\bin\mysql.exe' -uroot planfi10_20204
+Get-Content database\login_tables.sql | & 'C:\laragon\bin\mysql\mysql-8.4.3-winx64\bin\mysql.exe' -uroot planfi10_20204
 ```
 
 ## Base de datos

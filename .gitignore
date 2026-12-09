@@ -11,3 +11,6 @@ wp/fines7/config/fines7.php
 
 # Generated constancia PDFs.
 **/storage/constancias/**/*.pdf
+
+# Exportaciones ABC con datos personales.
+**/storage/abc-export/

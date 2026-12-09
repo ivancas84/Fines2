@@ -1,0 +1,289 @@
+{
+  "version": 1,
+  "alumno": {
+    "tipo_documento": "DNI",
+    "dni": "39876543",
+    "apellido": "MARTÍNEZ",
+    "nombre": "SOFÍA VALENTINA",
+    "sexo": "F",
+    "fecha_nacimiento": "1997-11-08",
+    "nacionalidad": "ARGENTINA",
+    "ciudad_nacimiento": "QUILMES",
+    "provincia_nacimiento": "BUENOS AIRES"
+  },
+  "plan": {
+    "nombre": "Bachiller FinEs 2 orientado en Gestión y Administración"
+  },
+  "materias": [
+    {
+      "id_planfines": "g-101",
+      "anio": 1,
+      "nombre": "Lengua y Lit.",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-102",
+      "anio": 1,
+      "nombre": "Ingles",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-103",
+      "anio": 1,
+      "nombre": "Matematica",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-104",
+      "anio": 1,
+      "nombre": "Historia y Geografia",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-105",
+      "anio": 1,
+      "nombre": "Educacion Civica",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-106",
+      "anio": 1,
+      "nombre": "Biologia",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-107",
+      "anio": 1,
+      "nombre": "Informatica",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-108",
+      "anio": 1,
+      "nombre": "Contabilidad",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-109",
+      "anio": 1,
+      "nombre": "Org. y Adm. de Empresas",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-110",
+      "anio": 2,
+      "nombre": "Economia Aplicada I",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 3,
+      "anio_aprobacion": 2023,
+      "establecimiento": "DISP. N° 21/22"
+    },
+    {
+      "id_planfines": "g-201",
+      "nombre": "Lengua y Lit.",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-202",
+      "anio": 2,
+      "nombre": "Ingles",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-203",
+      "anio": 2,
+      "nombre": "Matematica",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-204",
+      "anio": 2,
+      "nombre": "Historia y Geografia",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-205",
+      "anio": 2,
+      "nombre": "Fisica",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-206",
+      "anio": 2,
+      "nombre": "Informatica",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-208",
+      "anio": 2,
+      "nombre": "Adm. de Personal",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-209",
+      "anio": 2,
+      "nombre": "Planif. y Gestion de Emprendimientos",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-210",
+      "anio": 2,
+      "nombre": "Economía Aplicada II",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "g-301",
+      "anio": 3,
+      "nombre": "Lengua y Lit.",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-302",
+      "anio": 3,
+      "nombre": "Ingles",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-303",
+      "anio": 3,
+      "nombre": "Matematica",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-304",
+      "anio": 3,
+      "nombre": "Problemática Social Contemporánea",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-305",
+      "anio": 3,
+      "nombre": "Quimica",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-306",
+      "anio": 3,
+      "nombre": "Informatica",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-307",
+      "anio": 3,
+      "nombre": "Leg. Impositiva",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-308",
+      "anio": 3,
+      "nombre": "Economia",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-309",
+      "anio": 3,
+      "nombre": "Sist. de Información Contable",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "g-310",
+      "anio": 3,
+      "nombre": "Practica Contable Laboral e Impositiva",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    }
+  ]
+}

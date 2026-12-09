@@ -1,0 +1,671 @@
+{
+  "version": 1,
+  "alumno": {
+    "tipo_documento": "DNI",
+    "dni": "41234567",
+    "apellido": "GARCÍA",
+    "nombre": "ANA SOFÍA",
+    "sexo": "F",
+    "fecha_nacimiento": "1999-08-14",
+    "nacionalidad": "ARGENTINA",
+    "ciudad_nacimiento": "BERAZATEGUI",
+    "provincia_nacimiento": "BUENOS AIRES"
+  },
+  "plan": {
+    "nombre": "01 - DEJAyAM - BACHILLER EN CIENCIAS SOCIALES. RESOLUCIÓN Nº2993/22 - 3463/22",
+    "codigo_abc": "4878"
+  },
+  "materias": [
+    {
+      "id_planfines": "dj-101",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - CIENCIAS SOCIALES 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-102",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - PRÁCTICAS DEL LENGUAJE 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-103",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - BIOLOGÍA Y AMBIENTE",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-104",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - MATEMÁTICA 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-105",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - LENGUA ADICIONAL 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-106",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-107",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - EDUCACIÓN FÍSICA 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-108",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - EDUCACIÓN ARTÍSTICA 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-109",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - SOCIOLOGÍA 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-110",
+      "anio": 1,
+      "modulo": 1,
+      "nombre": "M1 - PSICOLOGÍA DEL DESARROLLO",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-211",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - CIENCIAS SOCIALES 2",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-212",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - PRÁCTICAS DEL LENGUAJE 2",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-213",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - BIOLOGÍA Y SALUD",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-214",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - MATEMÁTICA 2",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-215",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - LENGUA ADICIONAL 2",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-216",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 2",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-217",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - EDUCACIÓN FÍSICA 2",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-218",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - EDUCACIÓN ARTÍSTICA 2",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-219",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - SOCIOLOGÍA 2",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-220",
+      "anio": 1,
+      "modulo": 2,
+      "nombre": "M2 - PSICOLOGÍA SOCIAL E INSTITUCIONAL",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-301",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - CIENCIAS SOCIALES 3",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-302",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - PRÁCTICAS DEL LENGUAJE 3",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-303",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - FÍSICA Y FENÓMENOS NATURALES",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-304",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - MATEMÁTICA 3",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-305",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - LENGUA ADICIONAL 3",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-306",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - CIUDADANÍA, SOCIEDAD Y CULTURA",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-307",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 3",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-308",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - EDUCACIÓN FÍSICA 3",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-309",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - EDUCACIÓN ARTÍSTICA 3",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-310",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - DERECHOS HUMANOS 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-311",
+      "anio": 2,
+      "modulo": 3,
+      "nombre": "M3 - METODOLOGÍA DE LA INVESTIGACIÓN 1",
+      "calificacion": "APROBADO",
+      "condicion": "EQUIVALENCIA",
+      "mes": 12,
+      "anio_aprobacion": 2022,
+      "establecimiento": "DISP. N°21/22"
+    },
+    {
+      "id_planfines": "dj-412",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - CIENCIAS SOCIALES 4",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-413",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - PRÁCTICAS DEL LENGUAJE 4",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-414",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - FÍSICA Y PROCESOS PRODUCTIVOS",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-415",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - MATEMÁTICA 4",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-416",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - LENGUA ADICIONAL 4",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-417",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - RELACIONES LABORALES Y ORIENTACIÓN PROFESIONAL",
+      "calificacion": 7.5,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-418",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 4",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-419",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - EDUCACIÓN FÍSICA 4",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-420",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - EDUCACIÓN ARTÍSTICA 4",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-421",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - DERECHOS HUMANOS 2",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-422",
+      "anio": 2,
+      "modulo": 4,
+      "nombre": "M4 - METODOLOGÍA DE LA INVESTIGACIÓN 2",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2023
+    },
+    {
+      "id_planfines": "dj-501",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - PROBLEMÁTICA SOCIAL ARGENTINA 1",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-502",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - PRÁCTICAS DEL LENGUAJE 5",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-503",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - QUÍMICA Y TECNOLOGÍAS",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-504",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - MATEMÁTICA 5",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-505",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - LENGUA ADICIONAL 5",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-506",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 5",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-507",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - EDUCACIÓN FÍSICA 5",
+      "calificacion": 6.5,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-508",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - EDUCACIÓN ARTÍSTICA 5",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-509",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - FILOSOFÍA 1",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-510",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - COMUNICACIÓN Y CULTURA 1",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-611",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - PROBLEMÁTICA SOCIAL ARGENTINA 2",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-612",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - PRÁCTICAS DEL LENGUAJE 6",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-613",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - QUÍMICA Y SOCIEDAD",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-614",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - MATEMÁTICA 6",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-615",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - LENGUA ADICIONAL 6",
+      "calificacion": 7.5,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-616",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 6",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-617",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - EDUCACIÓN FÍSICA 6",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-618",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - EDUCACIÓN ARTÍSTICA 6",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-619",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - FILOSOFÍA 2",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-620",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - COMUNICACIÓN Y CULTURA 2",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    }
+  ]
+}

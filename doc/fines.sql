@@ -446,7 +446,8 @@ CREATE TABLE `plan` (
   `orientacion` varchar(45) NOT NULL,
   `resolucion` varchar(45) DEFAULT NULL,
   `distribucion_horaria` varchar(45) DEFAULT NULL,
-  `pfid` varchar(45) DEFAULT NULL
+  `pfid` varchar(45) DEFAULT NULL,
+  `codigo_abc` varchar(4) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_spanish_ci;
 
 -- --------------------------------------------------------
