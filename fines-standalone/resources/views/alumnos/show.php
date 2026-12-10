@@ -319,7 +319,7 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
             <label class="form-label">Email <input class="form-control" type="email" name="email" value="<?= e($v($persona, 'email')) ?>"></label>
             <label class="form-label">Email ABC <input class="form-control" type="email" name="email_abc" value="<?= e($v($persona, 'email_abc')) ?>"></label>
             <label class="form-label">Lugar nacimiento <input class="form-control" name="lugar_nacimiento" value="<?= e($v($persona, 'lugar_nacimiento')) ?>"></label>
-            <label class="form-label">Provincia de nacimiento <input class="form-control" name="provincia_nacimiento" value="<?= e($v($persona, 'provincia_nacimiento')) ?>" <?= $auth->canEdit() ? '' : 'disabled' ?>></label>
+            <label class="form-label">Provincia de nacimiento <input class="form-control" name="provincia_nacimiento" value="<?= e($v($persona, 'provincia_nacimiento') !== '' ? $v($persona, 'provincia_nacimiento') : 'Buenos Aires') ?>" <?= $auth->canEdit() ? '' : 'disabled' ?>></label>
             <label class="form-label">Nacionalidad <input class="form-control" name="nacionalidad" value="<?= e($v($persona, 'nacionalidad')) ?>"></label>
             <label class="form-label">Domicilio <input class="form-control" name="descripcion_domicilio" value="<?= e($v($persona, 'descripcion_domicilio')) ?>"></label>
             <label class="form-label">Departamento <input class="form-control" name="departamento" value="<?= e($v($persona, 'departamento')) ?>"></label>

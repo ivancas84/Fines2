@@ -254,7 +254,7 @@ final class PersonaController extends Controller
             'email' => '',
             'email_abc' => '',
             'lugar_nacimiento' => '',
-            'provincia_nacimiento' => '',
+            'provincia_nacimiento' => 'Buenos Aires',
             'nacionalidad' => '',
             'descripcion_domicilio' => '',
             'departamento' => '',

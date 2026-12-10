@@ -120,6 +120,13 @@
                 summary.textContent = row.label;
                 summary.classList.remove('text-danger');
                 summary.classList.add('text-secondary');
+                const fila = button.closest('tr');
+                const campoMes = fila ? fila.querySelector('.fecha-mes') : null;
+                const campoAnio = fila ? fila.querySelector('.fecha-anio') : null;
+                if (campoMes && campoAnio && row.mes != null && row.anio != null) {
+                    campoMes.value = String(row.mes);
+                    campoAnio.value = String(row.anio);
+                }
             } catch (error) {
                 hidden.value = '';
                 summary.textContent = 'No se pudo asociar el curso';

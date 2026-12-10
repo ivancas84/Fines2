@@ -287,6 +287,7 @@ final class CalificacionRepository
             SELECT curso.id,
                    comision.pfid,
                    TRIM(CONCAT_WS('-', NULLIF(calendario.anio, ''), NULLIF(calendario.semestre, ''))) AS calendario_label,
+                   calendario.fin AS calendario_fin,
                    asignatura.nombre AS asignatura_label,
                    TRIM(CONCAT_WS('-', NULLIF(planificacion.anio, ''), NULLIF(planificacion.semestre, ''))) AS tramo_label,
                    COALESCE(toma_activa.docente_label, '') AS docente_label
@@ -554,11 +555,32 @@ final class CalificacionRepository
             ]))),
         ])));
 
+        $fecha = $this->mesAnioDeFecha($row['calendario_fin'] ?? null);
+
         return [
             'id' => (string) ($row['id'] ?? ''),
             'pfid' => (string) ($row['pfid'] ?? ''),
             'label' => $label,
+            'mes' => $fecha['mes'],
+            'anio' => $fecha['anio'],
         ];
+    }
+
+    /** @return array{mes: ?int, anio: ?int} */
+    private function mesAnioDeFecha(mixed $fecha): array
+    {
+        $texto = (string) ($fecha ?? '');
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $texto, $partes)) {
+            return ['mes' => null, 'anio' => null];
+        }
+        $anio = (int) $partes[1];
+        $mes = (int) $partes[2];
+        $dia = (int) $partes[3];
+        if (!checkdate($mes, $dia, $anio)) {
+            return ['mes' => null, 'anio' => null];
+        }
+
+        return ['mes' => $mes, 'anio' => $anio];
     }
 
     private function validCursoId(string $alumnoId, string $calificacionId, mixed $cursoId): ?string
