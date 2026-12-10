@@ -420,6 +420,7 @@ CREATE TABLE `persona` (
   `alta` timestamp NOT NULL DEFAULT current_timestamp(),
   `domicilio` varchar(45) DEFAULT NULL,
   `lugar_nacimiento` varchar(255) DEFAULT NULL,
+  `provincia_nacimiento` varchar(255) DEFAULT NULL,
   `telefono_verificado` tinyint(1) NOT NULL DEFAULT 0,
   `email_verificado` tinyint(1) NOT NULL DEFAULT 0,
   `info_verificada` tinyint(1) NOT NULL DEFAULT 0,
@@ -764,7 +765,9 @@ ALTER TABLE `persona`
 -- Indices de la tabla `plan`
 --
 ALTER TABLE `plan`
-  ADD PRIMARY KEY (`id`);
+  ADD PRIMARY KEY (`id`),
+  ADD KEY `plan_resolucion_FK` (`resolucion`),
+  ADD KEY `plan_distribucion_horaria_FK` (`distribucion_horaria`);
 
 --
 -- Indices de la tabla `planificacion`
@@ -943,6 +946,13 @@ ALTER TABLE `horario`
 --
 ALTER TABLE `persona`
   ADD CONSTRAINT `fk_persona_domicilio1` FOREIGN KEY (`domicilio`) REFERENCES `domicilio` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION;
+
+--
+-- Filtros para la tabla `plan`
+--
+ALTER TABLE `plan`
+  ADD CONSTRAINT `plan_resolucion_FK` FOREIGN KEY (`resolucion`) REFERENCES `resolucion` (`id`),
+  ADD CONSTRAINT `plan_distribucion_horaria_FK` FOREIGN KEY (`distribucion_horaria`) REFERENCES `distribucion_horaria` (`id`);
 
 --
 -- Filtros para la tabla `planificacion`

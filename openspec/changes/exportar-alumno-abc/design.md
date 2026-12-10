@@ -20,7 +20,8 @@ MySQL no estaba levantado al escribir este diseño. Los textos reales de `plan.o
 **Goals:**
 
 - Un solo armado del JSON, sin SQL en la vista y sin escritura al usarlo.
-- El aviso de faltantes ocurre antes del archivo y no impide descargarlo.
+- El aviso de faltantes ocurre antes de copiar y no impide la copia.
+- El botón no descarga un archivo. El JSON queda en el portapapeles.
 - El código ABC del plan queda en la fila del plan.
 - El id de cada materia del ABC queda en la disposición, en una o dos columnas.
 
@@ -33,7 +34,7 @@ MySQL no estaba levantado al escribir este diseño. Los textos reales de `plan.o
 
 ## Decisions
 
-### 1. GET de previsualización y descarga en el navegador
+### 1. GET de previsualización y copia en el navegador
 
 `GET /personas/{id}/alumno/abc.json` exige sesión y responde `application/json` con `Cache-Control: no-store`. El cuerpo es de la aplicación, no el archivo final:
 
@@ -41,9 +42,9 @@ MySQL no estaba levantado al escribir este diseño. Los textos reales de `plan.o
 { "faltantes": ["Apellido"], "nombre_archivo": "abc_41234567.json", "contenido": { "version": 1 } }
 ```
 
-El botón no envía formulario. El JavaScript pide ese GET, muestra la lista si `faltantes` no está vacío y, al continuar, arma el archivo con `JSON.stringify(contenido, null, 2)` y lo copia al portapapeles. El servidor no recibe otro POST.
+El botón no envía formulario. El JavaScript pide ese GET, muestra la lista si `faltantes` no está vacío y, al continuar, copia `JSON.stringify(contenido, null, 2)` al portapapeles. No crea un `Blob` ni dispara una descarga. `nombre_archivo` sigue en la respuesta y la pantalla no lo usa. El servidor no recibe otro POST.
 
-Se eligió un GET porque la operación no cambia datos y el aviso necesita el JSON antes de guardar el archivo. Un attachment directo no deja mostrar la lista y seguir. Un POST no aporta CSRF útil y sugeriría una escritura.
+Se eligió un GET porque la operación no cambia datos y el aviso necesita el JSON antes de copiarlo. Un POST no aporta CSRF útil y sugeriría una escritura.
 
 ### 2. Lectura y armado separados
 
@@ -83,9 +84,9 @@ No se reemplaza Inglés por Lengua Adicional ni se convierte `II` en `2`. Eso ya
 
 Se reutiliza la comparación de cadenas de `tramoIngresoShort`, no una comparación numérica nueva. Año 2 y semestre 1 producen tramo `21`, así que `11` y `12` quedan antes y `21` no. Año 2 y semestre vacío también producen `21`. Así la exportación y la matriz no se contradicen.
 
-`nota_final` aprobada se exporta con `round` a entero JSON. `8.00` sale `8`. Un `7.50` guardado sale `8`, porque Fines no carga medios puntos y el ABC no debe recibir `7.5` desde esta exportación. Solo CREC sigue como texto `APROBADO`.
+`nota_final` aprobada se exporta con `round` a entero JSON. `8.00` sale `8`. Un `7.50` guardado sale `8`, porque Fines no carga medios puntos y el ABC no debe recibir `7.5` desde esta exportación. Si solo aprueba por CREC, se exporta ese CREC con el mismo redondeo. La equivalencia sigue como texto `APROBADO`.
 
-`mes` y `anio_aprobacion` salen de `calendario.fin` de la fila elegida, por `calificacion.curso` → `curso.comision` → `comision.calendario`. Si no hay curso o `fin` no es una fecha válida, se usa `calificacion.fecha`. La equivalencia sin fila deja los dos en `null`. No se arma el mes con `calendario.anio` ni con el semestre. `provincia_nacimiento` queda `""`.
+`mes` y `anio_aprobacion` salen de `calendario.fin` de la fila elegida, por `calificacion.curso` → `curso.comision` → `comision.calendario`. Si no hay curso o `fin` no es una fecha válida, se usa `calificacion.fecha`. La equivalencia sin fila deja los dos en `null`. No se arma el mes con `calendario.anio` ni con el semestre. `provincia_nacimiento` es el texto guardado, recortado, o `""`.
 
 ### 7. Dónde va el botón
 
@@ -95,11 +96,11 @@ En el encabezado de la ficha, junto a Volver, solo si hay registro de alumno. No
 
 - [La orientación real no coincide con las etiquetas del pedido] → El script muestra las filas y actualiza solo cuando una etiqueta corresponde a un único código. Si hay dos candidatas, no asigna y el aviso de exportación va a nombrar el plan.
 - [`glosario-entidades-esquema` también altera `plan`] → Esta migración solo agrega la columna. No toca índices ni claves foráneas.
-- [CREC exportado como `APROBADO` pierde el número] → El CREC no es la nota de 4 a 10 del ABC. Mandarlo como número cargaría una nota equivocada.
-- [Provincia de nacimiento siempre vacía] → No hay columna. La extensión la marca; inventar la provincia a partir de `lugar_nacimiento` sería un dato falso.
+- [CREC exportado como número] → El ABC lo carga en la nota decimal. Es el número guardado en `crec`, redondeado. La equivalencia no usa ese camino y sigue como `APROBADO`.
+- [Provincia de nacimiento vacía en la base] → El JSON manda `""`. No se completa con `lugar_nacimiento` ni con `Buenos Aires`: ese texto por defecto es solo de la pantalla.
 - [Tramo comparado como texto] → Vale para años 1, 2 y 3, que son los de estos planes. Un año de dos dígitos ordenaría mal, igual que la matriz actual.
 - [`ESTE ESTABLECIMIENTO` mide 20 caracteres, el máximo del ABC] → Se envía tal cual, sin agregado.
-- [Datos personales en una respuesta JSON] → Solo con sesión, `no-store`, y el archivo queda en el navegador. No se registra el cuerpo.
+- [Datos personales en una respuesta JSON] → Solo con sesión y `no-store`. El texto queda en el portapapeles del navegador. No se descarga un archivo ni se registra el cuerpo.
 - [El catálogo copiado puede quedar viejo si cambia `FORMATO_JSON.md`] → El archivo de catálogo cita ese documento. Actualizarlo es parte de tocar los nombres.
 - [Una nota de DEJAyAM llena dos materias del ABC] → Es la correspondencia confirmada: la disposición representa los dos módulos del año. Las dos entradas llevan la misma calificación.
 - [Dos entradas comparten `id_planfines`] → La extensión asocia primero por `codigo_abc`. Las dos entradas tienen códigos distintos, así que no pisan la misma fila.

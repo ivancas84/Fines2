@@ -120,7 +120,7 @@ final class AbcExport
             'fecha_nacimiento' => self::fechaNacimiento($persona),
             'nacionalidad' => self::nacionalidad($persona['nacionalidad'] ?? null),
             'ciudad_nacimiento' => trim((string) ($persona['lugar_nacimiento'] ?? '')),
-            'provincia_nacimiento' => '',
+            'provincia_nacimiento' => trim((string) ($persona['provincia_nacimiento'] ?? '')),
         ];
     }
 
@@ -237,6 +237,11 @@ final class AbcExport
         $nota = $calificacion['nota_final'] ?? null;
         if ($nota !== null && $nota !== '' && (float) $nota >= 7) {
             return (int) round((float) $nota);
+        }
+
+        $crec = $calificacion['crec'] ?? null;
+        if ($crec !== null && $crec !== '' && (float) $crec >= 4) {
+            return (int) round((float) $crec);
         }
 
         return 'APROBADO';

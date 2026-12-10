@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Permite descargar, desde la ficha de un alumno, el JSON versión 1 con sus datos y materias aprobadas para pegarlo en la extensión del ABC, sin modificar la base.
+Permite copiar, desde la ficha de un alumno, el JSON versión 1 con sus datos y materias aprobadas para pegarlo en la extensión del ABC, sin modificar la base y sin descargar un archivo.
 
 ## ADDED Requirements
 
@@ -22,33 +22,33 @@ Un usuario autenticado que abre la ficha de una persona con alumno DEBE ver el b
 - **THEN** el sistema no entrega el JSON y lo envía al login
 
 ### Requirement: La exportación solo lee
-Generar o descargar el JSON MUST NOT insertar, actualizar ni borrar filas. MUST NOT llamar a ProgramaFines ni a otro servicio externo con el contenido.
+Generar el JSON MUST NOT insertar, actualizar ni borrar filas. MUST NOT llamar a ProgramaFines ni a otro servicio externo con el contenido. MUST NOT descargar un archivo.
 
-#### Scenario: Descarga repetida
+#### Scenario: Exportación repetida
 - **WHEN** el usuario exporta dos veces el mismo alumno sin que nadie edite datos
 - **THEN** los datos persistidos quedan iguales y los dos JSON coinciden
 
-### Requirement: Archivo y portapapeles
-La exportación DEBE producir un JSON UTF-8 con `version` igual a 1. El archivo MUST llamarse `abc_{DNI}.json`, con el DNI solo en dígitos. Si no hay DNI, el archivo MUST llamarse `abc_sin_dni.json`. El mismo texto MUST copiarse al portapapeles y la interfaz MUST avisar que se copie en el panel de la extensión. Si el portapapeles falla, la descarga MUST completarse igual.
+### Requirement: Portapapeles
+La exportación DEBE producir un JSON UTF-8 con `version` igual a 1. Ese texto MUST copiarse al portapapeles y la interfaz MUST avisar que se pegue en el panel de la extensión. MUST NOT crear ni descargar un archivo. Si el portapapeles falla, la interfaz MUST informar que la copia no se pudo hacer.
 
-#### Scenario: Descarga con DNI
+#### Scenario: Copia con DNI
 - **WHEN** el alumno tiene DNI `41234567` y no falta ningún dato obligatorio
-- **THEN** el navegador descarga `abc_41234567.json` y el portapapeles queda con ese JSON
+- **THEN** el portapapeles queda con ese JSON y el navegador no descarga un archivo
 
 #### Scenario: Portapapeles no disponible
 - **WHEN** el navegador rechaza copiar al portapapeles
-- **THEN** el archivo se descarga igual y se informa que la copia no se pudo hacer
+- **THEN** se informa que la copia no se pudo hacer y no se descarga un archivo
 
-### Requirement: Aviso sin bloquear la descarga
-Antes de descargar, si falta el DNI, el apellido, el nombre, un plan con código ABC soportado, o el año de cursada de alguna materia incluida, el sistema MUST mostrar la lista de lo que falta. El usuario MUST poder descargar igual.
+### Requirement: Aviso sin bloquear la copia
+Antes de copiar, si falta el DNI, el apellido, el nombre, un plan con código ABC soportado, o el año de cursada de alguna materia incluida, el sistema MUST mostrar la lista de lo que falta. El usuario MUST poder copiar igual.
 
-#### Scenario: Faltan datos y el usuario descarga
-- **WHEN** falta el apellido y el año de una materia, y el usuario confirma la descarga
-- **THEN** el aviso nombra el apellido y esa materia, y el archivo se descarga
+#### Scenario: Faltan datos y el usuario copia
+- **WHEN** falta el apellido y el año de una materia, y el usuario confirma la copia
+- **THEN** el aviso nombra el apellido y esa materia, y el JSON se copia al portapapeles
 
 #### Scenario: No falta nada
 - **WHEN** DNI, apellido, nombre, código de plan y año de cada materia exportada están presentes
-- **THEN** no aparece el aviso de faltantes y la descarga sigue
+- **THEN** no aparece el aviso de faltantes y la copia sigue
 
 ### Requirement: Objeto alumno
 El JSON MUST incluir `alumno` con las claves `tipo_documento`, `dni`, `apellido`, `nombre`, `sexo`, `fecha_nacimiento`, `nacionalidad`, `ciudad_nacimiento` y `provincia_nacimiento`. `tipo_documento` MUST ser `DNI`. `dni` MUST ser solo dígitos o `""`. Apellido y nombre MUST ser el texto guardado, recortado, o `""`. Una clave ausente en la base MUST ir como `""` o `null`, nunca omitida ni completada con un valor inventado.
@@ -69,11 +69,15 @@ El JSON MUST incluir `alumno` con las claves `tipo_documento`, `dni`, `apellido`
 - **THEN** `sexo` es `""`
 
 ### Requirement: Nacionalidad y lugar de nacimiento
-`nacionalidad` MUST ser `ARGENTINA` si el texto, sin distinguir mayúsculas, es Argentina, Argentino o Argentina con variante de género. Otro texto no vacío MUST ser `OTRA`. Vacío MUST ser `""`. `ciudad_nacimiento` MUST ser `lugar_nacimiento` recortado, o `""`. `provincia_nacimiento` MUST ser `""`, porque la persona no tiene provincia de nacimiento separada.
+`nacionalidad` MUST ser `ARGENTINA` si el texto, sin distinguir mayúsculas, es Argentina, Argentino o Argentina con variante de género. Otro texto no vacío MUST ser `OTRA`. Vacío MUST ser `""`. `ciudad_nacimiento` MUST ser `lugar_nacimiento` recortado, o `""`. `provincia_nacimiento` MUST ser `persona.provincia_nacimiento` recortado, o `""` si está vacío. No se completa con `lugar_nacimiento` ni con un valor por defecto.
 
 #### Scenario: Nacionalidad argentina y un solo lugar
-- **WHEN** nacionalidad es `argentina` y lugar de nacimiento es `BERAZATEGUI`
-- **THEN** `nacionalidad` es `ARGENTINA`, `ciudad_nacimiento` es `BERAZATEGUI` y `provincia_nacimiento` es `""`
+- **WHEN** nacionalidad es `argentina`, lugar de nacimiento es `BERAZATEGUI` y la provincia guardada es `  Buenos Aires  `
+- **THEN** `nacionalidad` es `ARGENTINA`, `ciudad_nacimiento` es `BERAZATEGUI` y `provincia_nacimiento` es `Buenos Aires`
+
+#### Scenario: Provincia vacía
+- **WHEN** `persona.provincia_nacimiento` es nulo
+- **THEN** `provincia_nacimiento` es `""`
 
 #### Scenario: Otra nacionalidad
 - **WHEN** nacionalidad es `Paraguaya`
@@ -88,7 +92,7 @@ El JSON MUST incluir `alumno` con las claves `tipo_documento`, `dni`, `apellido`
 
 #### Scenario: Plan sin código
 - **WHEN** el alumno tiene plan y `codigo_abc` está vacío
-- **THEN** el aviso incluye el plan, `codigo_abc` es `null` y la descarga sigue disponible
+- **THEN** el aviso incluye el plan, `codigo_abc` es `null` y la copia sigue disponible
 
 #### Scenario: Alumno sin plan
 - **WHEN** el alumno no tiene plan
@@ -139,7 +143,7 @@ La calificación elegida de una disposición MUST ser la no archivada antes que 
 - **THEN** no se exporta, porque la calificación elegida es la 6
 
 ### Requirement: Calificación numérica o textual
-Si `nota_final` es mayor o igual a 7, `calificacion` MUST ser un entero JSON, sin parte decimal. `8.00` se exporta como `8`. Si el valor guardado no es entero, MUST redondearse al entero más cercano. Si la materia solo está aprobada por `crec`, `calificacion` MUST ser el texto `APROBADO`. La condición de una materia que no es equivalencia MUST ser `REGULAR`. Su `establecimiento` MUST ser `ESTE ESTABLECIMIENTO`.
+Si `nota_final` es mayor o igual a 7, `calificacion` MUST ser un entero JSON, sin parte decimal. `8.00` se exporta como `8`. Si el valor guardado no es entero, MUST redondearse al entero más cercano. Si la materia solo está aprobada por `crec`, `calificacion` MUST ser ese `crec` como entero JSON, con el mismo redondeo. MUST NOT ser el texto `APROBADO`. La condición de una materia que no es equivalencia MUST ser `REGULAR`. Su `establecimiento` MUST ser `ESTE ESTABLECIMIENTO`.
 
 #### Scenario: Nota entera
 - **WHEN** la nota final aprobada es 8.00 y no es equivalencia
@@ -150,8 +154,8 @@ Si `nota_final` es mayor o igual a 7, `calificacion` MUST ser un entero JSON, si
 - **THEN** `calificacion` es el entero 8
 
 #### Scenario: Solo CREC
-- **WHEN** no hay nota final aprobada y `crec` es 4 o más
-- **THEN** `calificacion` es `APROBADO` y `condicion` es `REGULAR`
+- **WHEN** no hay nota final aprobada y `crec` es `4.00`
+- **THEN** `calificacion` es el número 4 y `condicion` es `REGULAR`
 
 ### Requirement: Equivalencias
 Una disposición cuyo tramo (`anio`/`semestre`) es anterior al tramo de ingreso MUST exportarse como equivalencia, aunque no tenga nota. El tramo de ingreso es el año de ingreso y el semestre, o `1` si el semestre está vacío. Sin año de ingreso no hay equivalencias. `calificacion` MUST ser `APROBADO`, `condicion` MUST ser `EQUIVALENCIA` y `establecimiento` MUST ser `DISP. N° 21/22`.

@@ -11,10 +11,10 @@
 - [x] 2.2 Agregar la consulta de solo lectura de las disposiciones del plan, con la calificación elegida en el orden de la matriz. Verificar que el SQL no contiene `INSERT`, `UPDATE` ni `DELETE`, y que `AbcExport` recibe `disposicion.id`, año, semestre, nombre de asignatura y `calificacion.fecha`.
 - [x] 2.3 Tomar `mes` y `anio_aprobacion` de `calendario.fin` por `calificacion.curso` → `curso.comision` → `comision.calendario`, y usar `calificacion.fecha` cuando esa fecha no existe. Verificar que un fin 2022-08-19 gana sobre una fecha 2022-07-15, que sin calendario se usa la fecha de la calificación, y que sin ninguna de las dos ambos quedan `null`.
 
-## 3. Ficha y descarga
+## 3. Ficha y copia
 
 - [x] 3.1 Registrar `GET /personas/{id}/alumno/abc.json` en `fines-standalone/public/index.php`, con sesión obligatoria y `Cache-Control: no-store`. Verificar con una petición sin cookie de sesión que responde redirigiendo a login y que no escribe en la base.
-- [ ] 3.2 Mostrar «Exportar para ABC» en el encabezado de `resources/views/alumnos/show.php` solo si hay alumno, y hacer que el JavaScript liste `faltantes` antes de descargar `abc_{DNI}.json` o `abc_sin_dni.json`, copie el mismo texto al portapapeles y avise para pegarlo en la extensión. Verificar en el navegador, con un alumno real: el botón descarga el archivo, el aviso aparece si falta un dato y la descarga sigue, y la petición es un GET.
+- [x] 3.2 Mostrar «Exportar para ABC» en el encabezado de `resources/views/alumnos/show.php` solo si hay alumno, y hacer que el JavaScript liste `faltantes` antes de copiar el JSON al portapapeles y avise para pegarlo en la extensión. No descarga un archivo. Verificar: si faltan datos, el aviso deja cancelar o copiar igual; si el portapapeles funciona, queda el JSON y no hay descarga; si falla, se avisa y tampoco hay descarga. La petición es un GET.
 
 ## 4. Integración
 
