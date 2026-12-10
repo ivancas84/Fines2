@@ -37,6 +37,8 @@ final class CalificacionRepository
 
         $stmt = $this->pdo->prepare('
             SELECT disposicion.id AS disposicion_id,
+                   disposicion.codigo_abc,
+                   disposicion.codigo_abc_2,
                    planificacion.plan AS plan_id,
                    planificacion.anio,
                    planificacion.semestre,
@@ -78,6 +80,8 @@ final class CalificacionRepository
                     'anio' => (string) ($row['anio'] ?? ''),
                     'semestre' => (string) ($row['semestre'] ?? ''),
                     'asignatura' => (string) ($row['asignatura'] ?? ''),
+                    'codigo_abc' => $row['codigo_abc'],
+                    'codigo_abc_2' => $row['codigo_abc_2'],
                     'calificaciones' => [],
                 ];
             }

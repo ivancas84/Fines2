@@ -53,14 +53,12 @@ final class AbcExport
                 if (trim((string) ($disposicion['plan_id'] ?? $planId)) !== $planId) {
                     continue;
                 }
-                $materia = self::materia($disposicion, $alumno, $codigo);
-                if ($materia === null) {
-                    continue;
+                foreach (self::materias($disposicion, $alumno, $codigo) as $materia) {
+                    if ($materia['anio'] === null) {
+                        $faltantes[] = 'Año de cursada de ' . (string) $materia['nombre'];
+                    }
+                    $materias[] = $materia;
                 }
-                if ($materia['anio'] === null) {
-                    $faltantes[] = 'Año de cursada de ' . (string) $materia['nombre'];
-                }
-                $materias[] = $materia;
             }
         }
 
@@ -148,9 +146,9 @@ final class AbcExport
     /**
      * @param array<string, mixed> $disposicion
      * @param array<string, mixed> $alumno
-     * @return array<string, mixed>|null
+     * @return list<array<string, mixed>>
      */
-    private static function materia(array $disposicion, array $alumno, string $codigo): ?array
+    private static function materias(array $disposicion, array $alumno, string $codigo): array
     {
         $calificaciones = $disposicion['calificaciones'] ?? [];
         if (!is_array($calificaciones)) {
@@ -163,44 +161,59 @@ final class AbcExport
         $semestre = trim((string) ($disposicion['semestre'] ?? ''));
         $equivalencia = self::esEquivalencia($alumno, $anioPlan, $semestre);
         if (!$equivalencia && ($elegida === null || !self::esAprobada($elegida))) {
-            return null;
+            return [];
         }
 
         $anio = in_array($anioPlan, ['1', '2', '3'], true) ? (int) $anioPlan : null;
-        $modulo = null;
-        if ($codigo === '4878' && $anio !== null && in_array($semestre, ['1', '2'], true)) {
-            $modulo = ($anio - 1) * 2 + (int) $semestre;
-        }
         $asignatura = trim((string) ($disposicion['asignatura'] ?? ''));
-        $nombre = self::nombreMateria($codigo, $anio, $codigo === '4878' ? $modulo : null, $asignatura);
-
-        $materia = [
-            'id_planfines' => (string) ($disposicion['id'] ?? ''),
-            'anio' => $anio,
-            'nombre' => $nombre,
-            'calificacion' => $equivalencia ? 'APROBADO' : self::calificacion($elegida ?? []),
-            'condicion' => $equivalencia ? 'EQUIVALENCIA' : 'REGULAR',
-            'mes' => self::mes($elegida),
-            'anio_aprobacion' => self::anioAprobacion($elegida),
-            'establecimiento' => $equivalencia ? self::ESTABLECIMIENTO_EQUIVALENCIA : self::ESTABLECIMIENTO,
-            'codigo_abc' => null,
-        ];
-        if ($codigo === '4878') {
-            $materia = [
-                'id_planfines' => $materia['id_planfines'],
-                'anio' => $materia['anio'],
-                'modulo' => $modulo,
-                'nombre' => $materia['nombre'],
-                'calificacion' => $materia['calificacion'],
-                'condicion' => $materia['condicion'],
-                'mes' => $materia['mes'],
-                'anio_aprobacion' => $materia['anio_aprobacion'],
-                'establecimiento' => $materia['establecimiento'],
-                'codigo_abc' => null,
-            ];
+        $codigosMateria = [];
+        foreach (['codigo_abc', 'codigo_abc_2'] as $campo) {
+            $valor = trim((string) ($disposicion[$campo] ?? ''));
+            if ($valor !== '') {
+                $codigosMateria[] = $valor;
+            }
+        }
+        if ($codigosMateria === []) {
+            $codigosMateria[] = null;
         }
 
-        return $materia;
+        $salida = [];
+        foreach ($codigosMateria as $indice => $codigoMateria) {
+            $modulo = null;
+            if ($codigo === '4878' && $anio !== null) {
+                $modulo = ($anio - 1) * 2 + 1 + $indice;
+            }
+            $nombreCatalogo = $codigoMateria === null ? null : self::nombrePorCodigo($codigoMateria);
+            $nombre = $nombreCatalogo ?? self::nombreMateria($codigo, $anio, $modulo, $asignatura);
+            $materia = [
+                'id_planfines' => (string) ($disposicion['id'] ?? ''),
+                'anio' => $anio,
+                'nombre' => $nombre,
+                'calificacion' => $equivalencia ? 'APROBADO' : self::calificacion($elegida ?? []),
+                'condicion' => $equivalencia ? 'EQUIVALENCIA' : 'REGULAR',
+                'mes' => self::mes($elegida),
+                'anio_aprobacion' => self::anioAprobacion($elegida),
+                'establecimiento' => $equivalencia ? self::ESTABLECIMIENTO_EQUIVALENCIA : self::ESTABLECIMIENTO,
+                'codigo_abc' => $codigoMateria,
+            ];
+            if ($codigo === '4878') {
+                $materia = [
+                    'id_planfines' => $materia['id_planfines'],
+                    'anio' => $materia['anio'],
+                    'modulo' => $modulo,
+                    'nombre' => $materia['nombre'],
+                    'calificacion' => $materia['calificacion'],
+                    'condicion' => $materia['condicion'],
+                    'mes' => $materia['mes'],
+                    'anio_aprobacion' => $materia['anio_aprobacion'],
+                    'establecimiento' => $materia['establecimiento'],
+                    'codigo_abc' => $codigoMateria,
+                ];
+            }
+            $salida[] = $materia;
+        }
+
+        return $salida;
     }
 
     /** @param array<string, mixed> $calificacion */
@@ -273,14 +286,15 @@ final class AbcExport
             return $catalogo;
         }
 
-        $porAnio = static function (array $anios): array {
+        $porAnio = static function (array $anios, array $codigos): array {
             $salida = [];
             foreach ($anios as $anio => $nombres) {
-                foreach ($nombres as $nombre) {
+                foreach ($nombres as $indice => $nombre) {
                     $salida[$anio][] = [
                         'nombre' => $nombre,
                         'modulo' => null,
                         'firma' => self::firma($nombre),
+                        'codigo' => $codigos[$anio][$indice],
                     ];
                 }
             }
@@ -293,22 +307,35 @@ final class AbcExport
                 1 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'HISTORIA Y GEOGRAFÍA', 'EDUCACIÓN CÍVICA', 'BIOLOGÍA', 'INFORMÁTICA', 'SOCIOLOGÍA', 'PSICOLOGÍA', 'ECONOMÍA SOCIAL'],
                 2 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'HISTORIA Y GEOGRAFÍA', 'FÍSICA', 'INFORMÁTICA', 'CIENCIAS POLÍTICAS', 'METODOLOGÍA DE LA INVESTIGACIÓN', 'POLÍTICAS PÚBLICAS Y DERECHOS HUMANOS', 'ESTADO Y POLÍTICAS PÚBLICAS'],
                 3 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'PROBLEMÁTICA SOCIAL CONTEMPORÁNEA', 'QUÍMICA', 'INFORMÁTICA', 'FILOSOFÍA', 'COMUNICACIÓN Y MEDIOS', 'ESTADO Y NUEVOS MOVIMIENTOS SOCIALES', 'DISEÑO Y DESARROLLO DE PROYECTOS'],
+            ], [
+                1 => ['26709', '26693', '26702', '26706', '26695', '26715', '26717', '26698', '26708', '27003'],
+                2 => ['26718', '26714', '26704', '26713', '26694', '26719', '26701', '26712', '27001', '27002'],
+                3 => ['26703', '26697', '26710', '26727', '26707', '26720', '26711', '26728', '27000', '27004'],
             ]),
             '724' => $porAnio([
                 1 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'HISTORIA Y GEOGRAFÍA', 'EDUCACIÓN CÍVICA', 'BIOLOGÍA', 'INFORMÁTICA', 'CONTABILIDAD', 'ORGANIZACIÓN Y ADMINISTRACIÓN DE EMPRESAS', 'ECONOMÍA APLICADA I'],
                 2 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'HISTORIA Y GEOGRAFÍA', 'FÍSICA', 'INFORMÁTICA', 'DERECHO', 'ADMINISTRACIÓN DE PERSONAL', 'PLANIFICACIÓN Y GESTIÓN DE EMPRENDIMIENTOS', 'ECONOMÍA APLICADA II'],
                 3 => ['LENGUA Y LITERATURA', 'INGLÉS', 'MATEMÁTICA', 'PROBLEMÁTICA SOCIAL CONTEMPORANEA', 'QUÍMICA', 'INFORMÁTICA', 'LEGISLACIÓN IMPOSITIVA', 'ECONOMÍA', 'SISTEMA DE INFORMACIÓN CONTABLE', 'PRÁCTICA CONTABLE LABORAL E IMPOSITIVA'],
+            ], [
+                1 => ['26751', '26731', '26746', '26735', '26737', '26736', '26754', '26997', '26999', '26998'],
+                2 => ['26742', '26741', '26752', '26749', '26738', '26732', '26753', '26733', '26762', '26763'],
+                3 => ['26745', '26734', '26744', '26739', '26740', '26743', '26748', '26747', '26765', '26764'],
             ]),
             '4878' => [],
         ];
 
+        $codigosDejayam = [
+            1 => ['206779', '206350', '206778', '206351', '206783', '206780', '206782', '206781', '206784', '206785', '206789', '206786', '206788', '206787', '206793', '206790', '206792', '206791', '206794', '206795'],
+            2 => ['206799', '206796', '206798', '206797', '206803', '206804', '206800', '206802', '206801', '206805', '206806', '206810', '206807', '206809', '206808', '206814', '206815', '206811', '206813', '206812', '206816', '206817'],
+            3 => ['206821', '206818', '206820', '206819', '206825', '206822', '206824', '206823', '206826', '206827', '206927', '206924', '206926', '206925', '206931', '206928', '206930', '206929', '206932', '206933'],
+        ];
         $dejayam = [
             1 => ['M1 - CIENCIAS SOCIALES 1', 'M1 - PRÁCTICAS DEL LENGUAJE 1', 'M1 - BIOLOGÍA Y AMBIENTE', 'M1 - MATEMÁTICA 1', 'M1 - LENGUA ADICIONAL 1', 'M1 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 1', 'M1 - EDUCACIÓN FÍSICA 1', 'M1 - EDUCACIÓN ARTÍSTICA 1', 'M1 - SOCIOLOGÍA 1', 'M1 - PSICOLOGÍA DEL DESARROLLO', 'M2 - CIENCIAS SOCIALES 2', 'M2 - PRÁCTICAS DEL LENGUAJE 2', 'M2 - BIOLOGÍA Y SALUD', 'M2 - MATEMÁTICA 2', 'M2 - LENGUA ADICIONAL 2', 'M2 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 2', 'M2 - EDUCACIÓN FÍSICA 2', 'M2 - EDUCACIÓN ARTÍSTICA 2', 'M2 - SOCIOLOGÍA 2', 'M2 - PSICOLOGÍA SOCIAL E INSTITUCIONAL'],
             2 => ['M3 - CIENCIAS SOCIALES 3', 'M3 - PRÁCTICAS DEL LENGUAJE 3', 'M3 - FÍSICA Y FENÓMENOS NATURALES', 'M3 - MATEMÁTICA 3', 'M3 - LENGUA ADICIONAL 3', 'M3 - CIUDADANÍA, SOCIEDAD Y CULTURA', 'M3 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 3', 'M3 - EDUCACIÓN FÍSICA 3', 'M3 - EDUCACIÓN ARTÍSTICA 3', 'M3 - DERECHOS HUMANOS 1', 'M3 - METODOLOGÍA DE LA INVESTIGACIÓN 1', 'M4 - CIENCIAS SOCIALES 4', 'M4 - PRÁCTICAS DEL LENGUAJE 4', 'M4 - FÍSICA Y PROCESOS PRODUCTIVOS', 'M4 - MATEMÁTICA 4', 'M4 - LENGUA ADICIONAL 4', 'M4 - RELACIONES LABORALES Y ORIENTACIÓN PROFESIONAL', 'M4 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 4', 'M4 - EDUCACIÓN FÍSICA 4', 'M4 - EDUCACIÓN ARTÍSTICA 4', 'M4 - DERECHOS HUMANOS 2', 'M4 - METODOLOGÍA DE LA INVESTIGACIÓN 2'],
             3 => ['M5 - PROBLEMÁTICA SOCIAL ARGENTINA 1', 'M5 - PRÁCTICAS DEL LENGUAJE 5', 'M5 - QUÍMICA Y TECNOLOGÍAS', 'M5 - MATEMÁTICA 5', 'M5 - LENGUA ADICIONAL 5', 'M5 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 5', 'M5 - EDUCACIÓN FÍSICA 5', 'M5 - EDUCACIÓN ARTÍSTICA 5', 'M5 - FILOSOFÍA 1', 'M5 - COMUNICACIÓN Y CULTURA 1', 'M6 - PROBLEMÁTICA SOCIAL ARGENTINA 2', 'M6 - PRÁCTICAS DEL LENGUAJE 6', 'M6 - QUÍMICA Y SOCIEDAD', 'M6 - MATEMÁTICA 6', 'M6 - LENGUA ADICIONAL 6', 'M6 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 6', 'M6 - EDUCACIÓN FÍSICA 6', 'M6 - EDUCACIÓN ARTÍSTICA 6', 'M6 - FILOSOFÍA 2', 'M6 - COMUNICACIÓN Y CULTURA 2'],
         ];
         foreach ($dejayam as $anio => $nombres) {
-            foreach ($nombres as $nombre) {
+            foreach ($nombres as $indice => $nombre) {
                 $modulo = null;
                 if (preg_match('/^M([1-6])\s-/', $nombre, $coincide) === 1) {
                     $modulo = (int) $coincide[1];
@@ -317,11 +344,27 @@ final class AbcExport
                     'nombre' => $nombre,
                     'modulo' => $modulo,
                     'firma' => self::firma($nombre),
+                    'codigo' => $codigosDejayam[$anio][$indice],
                 ];
             }
         }
 
         return $catalogo;
+    }
+
+    private static function nombrePorCodigo(string $codigo): ?string
+    {
+        foreach (self::catalogo() as $anios) {
+            foreach ($anios as $entradas) {
+                foreach ($entradas as $entrada) {
+                    if ($entrada['codigo'] === $codigo) {
+                        return $entrada['nombre'];
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     private static function firma(string $nombre): string

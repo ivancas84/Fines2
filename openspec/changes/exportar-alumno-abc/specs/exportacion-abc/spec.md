@@ -105,12 +105,31 @@ Cada plan MUST poder guardar `codigo_abc` nulo o uno de `723`, `724` y `4878`. L
 - **WHEN** dos planes coinciden con Ciencias Sociales de FINES 2
 - **THEN** ninguno de esos dos recibe `723` por la carga automática
 
-### Requirement: Una entrada por materia aprobada del plan
-`materias` MUST tener una sola entrada por disposición aprobada del plan del alumno. Una materia de otro plan MUST NOT incluirse. `id_planfines` MUST ser el id de la disposición y `codigo_abc` de la materia MUST ser `null`.
+### Requirement: Una entrada por código de la disposición
+Cada disposición aprobada del plan del alumno MUST producir una entrada por cada código guardado. Dos códigos MUST producir dos entradas con la misma calificación y el mismo `id_planfines`. Cada `codigo_abc` MUST ser un solo id, o `null` si la disposición no tiene códigos. Una materia de otro plan MUST NOT incluirse.
+
+#### Scenario: Disposición DEJAyAM con dos códigos
+- **WHEN** la disposición `2023031001` está aprobada con nota 8 y tiene `206350` y `206786`
+- **THEN** `materias` tiene dos entradas con `id_planfines` `2023031001`, calificación 8, y `codigo_abc` `206350` y `206786`
+
+#### Scenario: Disposición FINES 2 con un código
+- **WHEN** la disposición `60b3abb327866` está aprobada y tiene `codigo_abc` `26715` y `codigo_abc_2` vacío
+- **THEN** hay una sola entrada y su `codigo_abc` es `26715`
+
+#### Scenario: Disposición sin códigos
+- **WHEN** la disposición aprobada no tiene `codigo_abc` ni `codigo_abc_2`
+- **THEN** hay una entrada y su `codigo_abc` es `null`
 
 #### Scenario: Nota de otro plan
 - **WHEN** el alumno tiene una materia aprobada de un plan distinto del suyo
 - **THEN** esa materia no está en `materias`
+
+### Requirement: Códigos guardados en la disposición
+`disposicion` MUST poder guardar `codigo_abc` y `codigo_abc_2` nulos. La carga del script MUST asignar los 91 id confirmados el 2026-12-09: 31 disposiciones de 4878 con los dos códigos, en el orden de menor a mayor del listado, y 60 de 723 y 724 solo con `codigo_abc`. MUST NOT crear `plan.codigo_abc_2`.
+
+#### Scenario: Par de DEJAyAM
+- **WHEN** se aplica el script de códigos de disposición
+- **THEN** `2023031001` queda con `206350` y `206786`, y `60b3abb31c5bf` queda con `26744` y `codigo_abc_2` nulo
 
 ### Requirement: Qué calificación se elige
 La calificación elegida de una disposición MUST ser la no archivada antes que la archivada, la aprobada antes que la no aprobada, y después la mayor `nota_final`. Está aprobada si `nota_final` es mayor o igual a 7 o `crec` es mayor o igual a 4. Si la elegida no está aprobada, la disposición MUST NOT exportarse, salvo que sea equivalencia.
@@ -146,11 +165,11 @@ Una disposición cuyo tramo (`anio`/`semestre`) es anterior al tramo de ingreso 
 - **THEN** `materias` queda vacía
 
 ### Requirement: Año de cursada y módulo
-`anio` MUST ser el año de la planificación como número 1, 2 o 3. Si no es uno de esos valores, `anio` MUST ser `null` y el aviso MUST nombrar la materia. `modulo` MUST enviarse solo si el código del plan es `4878`: con semestre 1 o 2, el módulo es `(anio - 1) * 2 + semestre`. Si el semestre no es 1 ni 2, `modulo` MUST ser `null`. En 723 y 724 la clave `modulo` MUST NOT estar.
+`anio` MUST ser el año de la planificación, 1, 2 o 3; si no, `null` y el aviso MUST nombrar la materia. En 4878, la primera entrada MUST usar el módulo `(anio - 1) * 2 + 1` y la segunda, si hay otro código, `(anio - 1) * 2 + 2`. El semestre MUST NOT elegir el módulo. En 723 y 724 la clave `modulo` MUST NOT estar.
 
-#### Scenario: Módulo 5
-- **WHEN** el plan es 4878 y la planificación es año 3 semestre 1
-- **THEN** `anio` es 3 y `modulo` es 5
+#### Scenario: Año 3 con dos códigos
+- **WHEN** el plan es 4878, la planificación es año 3 y la disposición tiene dos códigos
+- **THEN** las entradas tienen `anio` 3 y `modulo` 5 y 6
 
 #### Scenario: FINES 2 sin módulo
 - **WHEN** el plan es 723 y la planificación es año 2 semestre 1
@@ -161,7 +180,11 @@ Una disposición cuyo tramo (`anio`/`semestre`) es anterior al tramo de ingreso 
 - **THEN** `anio` es `null` y el aviso nombra esa materia
 
 ### Requirement: Nombre de materia
-El nombre MUST ser el del catálogo de `FORMATO_JSON.md` para ese plan, año y, en DEJAyAM, módulo, cuando la comparación sin mayúsculas ni tildes deja una sola materia y respeta los números arábigos y los romanos `I` y `II`. Si no hay una sola coincidencia, el nombre MUST ser `asignatura.nombre` sin cambiar números ni romanos. MUST NOT sustituirse por un sinónimo de la extensión.
+Si la entrada tiene `codigo_abc`, el nombre MUST ser el del catálogo de `FORMATO_JSON.md` para ese código. Si no tiene código, el nombre MUST ser el del catálogo para ese plan, año y, en DEJAyAM, módulo, cuando la comparación sin mayúsculas ni tildes deja una sola materia y respeta los números arábigos y los romanos `I` y `II`. Si no hay una sola coincidencia, el nombre MUST ser `asignatura.nombre` sin cambiar números ni romanos. MUST NOT sustituirse por un sinónimo de la extensión.
+
+#### Scenario: Dos nombres de catálogo para una disposición
+- **WHEN** la disposición `2023031001` exporta los códigos `206350` y `206786`
+- **THEN** los nombres son `M1 - PRÁCTICAS DEL LENGUAJE 1` y `M2 - PRÁCTICAS DEL LENGUAJE 2`
 
 #### Scenario: Coincidencia con tilde
 - **WHEN** en el plan 724, año 3, la asignatura es `Problemática Social Contemporánea`
@@ -176,7 +199,7 @@ El nombre MUST ser el del catálogo de `FORMATO_JSON.md` para ese plan, año y, 
 - **THEN** se exporta el nombre de la asignatura tal como está guardado
 
 ### Requirement: Mes y año de aprobación
-`mes` y `anio_aprobacion` MUST salir de `calendario.fin` cuando la calificación elegida tiene `curso` y la cadena `calificacion.curso` → `curso.comision` → `comision.calendario` llega a una fecha válida: mes de 1 a 12 y año de cuatro dígitos. Esa fecha MUST tener prioridad sobre `calificacion.fecha`. Si no hay curso o `calendario.fin` no es válida, MUST usarse `calificacion.fecha` cuando es válida. Si ninguna de las dos es válida, ambos MUST ser `null`. MUST NOT completarse con `calendario.anio` solo, con `calendario.inicio`, con el semestre ni con una fecha fija de equivalencia.
+`mes` y `anio_aprobacion` MUST salir de `calendario.fin` cuando la cadena `calificacion.curso` → `curso.comision` → `comision.calendario` da una fecha válida. Si no, MUST usarse `calificacion.fecha`. Si ninguna es válida, ambos MUST ser `null`. MUST NOT completarse con el año del calendario, el inicio, el semestre ni una fecha fija.
 
 #### Scenario: Fin del calendario del curso
 - **WHEN** la calificación elegida tiene curso y `calendario.fin` es 2024-07-05, aunque `calificacion.fecha` sea otra

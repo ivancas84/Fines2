@@ -295,7 +295,9 @@ CREATE TABLE `disposicion` (
   `asignatura` varchar(45) NOT NULL,
   `planificacion` varchar(45) NOT NULL,
   `orden_informe_coordinacion_distrital` int(11) DEFAULT NULL,
-  `horas_catedra` int(11) NOT NULL DEFAULT 0
+  `horas_catedra` int(11) NOT NULL DEFAULT 0,
+  `codigo_abc` varchar(6) DEFAULT NULL,
+  `codigo_abc_2` varchar(6) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_spanish_ci;
 
 -- --------------------------------------------------------
