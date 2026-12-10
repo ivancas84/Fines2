@@ -160,6 +160,7 @@ final class AlumnoController extends Controller
                 'email' => $this->nullableText($request->input('email')),
                 'email_abc' => $this->nullableText($request->input('email_abc')),
                 'lugar_nacimiento' => $this->nullableText($request->input('lugar_nacimiento')),
+                'provincia_nacimiento' => $this->nullableText($request->input('provincia_nacimiento')),
                 'nacionalidad' => $this->nullableText($request->input('nacionalidad')),
                 'descripcion_domicilio' => $this->nullableText($request->input('descripcion_domicilio')),
                 'departamento' => $this->nullableText($request->input('departamento')),
@@ -243,8 +244,12 @@ final class AlumnoController extends Controller
         $alumnoId = $this->required($request, 'alumno_id');
 
         try {
-            (new CalificacionRepository($this->pdo))->updateEditableFields($alumnoId, $this->calificacionRows($request));
-            Session::flash('notice', 'Calificaciones guardadas.');
+            $omitidas = (new CalificacionRepository($this->pdo))->updateEditableFields($alumnoId, $this->calificacionRows($request));
+            $aviso = 'Calificaciones guardadas.';
+            if ($omitidas !== []) {
+                $aviso .= ' No se actualizó la fecha de: ' . implode(', ', $omitidas) . '.';
+            }
+            Session::flash('notice', $aviso);
         } catch (\Throwable $throwable) {
             Session::flash('error', $throwable->getMessage());
         }
@@ -373,6 +378,8 @@ final class AlumnoController extends Controller
         $crecs = $request->arrayInput('crec');
         $cursos = $request->arrayInput('curso');
         $observaciones = $request->arrayInput('observaciones_calificacion');
+        $meses = $request->arrayInput('fecha_mes');
+        $anios = $request->arrayInput('fecha_anio');
 
         foreach ($ids as $index => $id) {
             if ((string) $id === '') {
@@ -385,6 +392,8 @@ final class AlumnoController extends Controller
                 'crec' => (string) ($crecs[$index] ?? ''),
                 'curso' => (string) ($cursos[$index] ?? ''),
                 'observaciones' => (string) ($observaciones[$index] ?? ''),
+                'mes' => (string) ($meses[$index] ?? ''),
+                'anio' => (string) ($anios[$index] ?? ''),
             ];
         }
 

@@ -217,9 +217,10 @@ final class CalificacionRepository
         }
     }
 
-    public function updateEditableFields(string $alumnoId, array $rows): void
+    /** @return list<string> nombres de asignatura cuya fecha no se escribió */
+    public function updateEditableFields(string $alumnoId, array $rows): array
     {
-        $stmt = $this->pdo->prepare("
+        $sinFecha = $this->pdo->prepare("
             UPDATE calificacion
             SET nota_final = :nota_final,
                 crec = :crec,
@@ -227,22 +228,51 @@ final class CalificacionRepository
                 observaciones = :observaciones
             WHERE id = :id AND alumno = :alumno_id
         ");
+        $conFecha = $this->pdo->prepare("
+            UPDATE calificacion
+            SET nota_final = :nota_final,
+                crec = :crec,
+                curso = :curso,
+                observaciones = :observaciones,
+                fecha = :fecha
+            WHERE id = :id AND alumno = :alumno_id
+        ");
+        $asignatura = $this->pdo->prepare("
+            SELECT asignatura.nombre
+            FROM calificacion
+            INNER JOIN disposicion ON disposicion.id = calificacion.disposicion
+            INNER JOIN asignatura ON asignatura.id = disposicion.asignatura
+            WHERE calificacion.id = :id AND calificacion.alumno = :alumno_id
+        ");
 
+        $omitidas = [];
         foreach ($rows as $row) {
             $id = (string) ($row['id'] ?? '');
             if ($id === '') {
                 continue;
             }
 
-            $stmt->execute([
+            $comun = [
                 'id' => $id,
                 'alumno_id' => $alumnoId,
                 'nota_final' => $this->nullableDecimal($row['nota_final'] ?? null),
                 'crec' => $this->nullableDecimal($row['crec'] ?? null),
                 'curso' => $this->validCursoId($alumnoId, $id, $row['curso'] ?? null),
                 'observaciones' => $this->nullableText($row['observaciones'] ?? null),
-            ]);
+            ];
+            $fecha = $this->fechaAprobacion($row['mes'] ?? null, $row['anio'] ?? null);
+            if ($fecha['modo'] === 'skip') {
+                $sinFecha->execute($comun);
+                $asignatura->execute(['id' => $id, 'alumno_id' => $alumnoId]);
+                $nombre = $asignatura->fetchColumn();
+                $omitidas[] = is_string($nombre) && $nombre !== '' ? $nombre : $id;
+                continue;
+            }
+
+            $conFecha->execute($comun + ['fecha' => $fecha['valor']]);
         }
+
+        return $omitidas;
     }
 
     public function findCursoByAlumnoDisposicion(string $alumnoId, string $disposicionId): ?array
@@ -437,6 +467,7 @@ final class CalificacionRepository
                    plan.resolucion AS plan_resolucion,
                    calificacion.nota_final,
                    calificacion.crec,
+                   calificacion.fecha,
                    calificacion.observaciones,
                    calificacion.curso,
                    calificacion.disposicion,
@@ -467,6 +498,30 @@ final class CalificacionRepository
         $stmt->execute($params);
 
         return $stmt->fetchAll();
+    }
+
+    /** @return array{modo: 'set'|'clear'|'skip', valor: ?string} */
+    private function fechaAprobacion(mixed $mes, mixed $anio): array
+    {
+        $mesTexto = trim((string) ($mes ?? ''));
+        $anioTexto = trim((string) ($anio ?? ''));
+        if ($mesTexto === '' && $anioTexto === '') {
+            return ['modo' => 'clear', 'valor' => null];
+        }
+
+        if (!preg_match('/^\d{1,2}$/', $mesTexto) || !preg_match('/^\d{4}$/', $anioTexto)) {
+            return ['modo' => 'skip', 'valor' => null];
+        }
+
+        $mesNumero = (int) $mesTexto;
+        if ($mesNumero < 1 || $mesNumero > 12) {
+            return ['modo' => 'skip', 'valor' => null];
+        }
+
+        return [
+            'modo' => 'set',
+            'valor' => sprintf('%s-%02d-01', $anioTexto, $mesNumero),
+        ];
     }
 
     private function nullableDecimal(mixed $value): ?string

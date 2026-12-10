@@ -17,7 +17,7 @@ final class PersonaRepository
         $stmt = $this->pdo->prepare("
             SELECT id, nombres, apellidos, numero_documento, cuil1, cuil2, sexo,
                    fecha_nacimiento, dia_nacimiento, mes_nacimiento, anio_nacimiento, telefono, codigo_area,
-                   email, email_abc, lugar_nacimiento, nacionalidad, descripcion_domicilio,
+                   email, email_abc, lugar_nacimiento, provincia_nacimiento, nacionalidad, descripcion_domicilio,
                    departamento, localidad, partido, enlace_documentacion
             FROM persona
             WHERE id = :persona_id
@@ -113,6 +113,7 @@ final class PersonaRepository
      *   email: ?string,
      *   email_abc: ?string,
      *   lugar_nacimiento: ?string,
+     *   provincia_nacimiento: ?string,
      *   nacionalidad: ?string,
      *   descripcion_domicilio: ?string,
      *   departamento: ?string,
@@ -128,16 +129,19 @@ final class PersonaRepository
             INSERT INTO persona (
                 id, nombres, apellidos, numero_documento, cuil1, cuil2, sexo,
                 dia_nacimiento, mes_nacimiento, anio_nacimiento, telefono, codigo_area,
-                email, email_abc, lugar_nacimiento, nacionalidad, descripcion_domicilio,
+                email, email_abc, lugar_nacimiento, provincia_nacimiento, nacionalidad, descripcion_domicilio,
                 departamento, localidad, partido, enlace_documentacion
             ) VALUES (
                 :id, :nombres, :apellidos, :numero_documento, :cuil1, :cuil2, :sexo,
                 :dia_nacimiento, :mes_nacimiento, :anio_nacimiento, :telefono, :codigo_area,
-                :email, :email_abc, :lugar_nacimiento, :nacionalidad, :descripcion_domicilio,
+                :email, :email_abc, :lugar_nacimiento, :provincia_nacimiento, :nacionalidad, :descripcion_domicilio,
                 :departamento, :localidad, :partido, :enlace_documentacion
             )
         ");
-        $stmt->execute(array_merge($data, ['id' => $id]));
+        $stmt->execute(array_merge($data, [
+            'id' => $id,
+            'provincia_nacimiento' => $this->provinciaNacimiento($data['provincia_nacimiento'] ?? null),
+        ]));
 
         return $id;
     }
@@ -160,6 +164,7 @@ final class PersonaRepository
                 email = :email,
                 email_abc = :email_abc,
                 lugar_nacimiento = :lugar_nacimiento,
+                provincia_nacimiento = :provincia_nacimiento,
                 nacionalidad = :nacionalidad,
                 descripcion_domicilio = :descripcion_domicilio,
                 departamento = :departamento,
@@ -169,6 +174,20 @@ final class PersonaRepository
             WHERE id = :id
         ");
 
-        $stmt->execute(array_merge($data, ['id' => $personaId]));
+        $stmt->execute(array_merge($data, [
+            'id' => $personaId,
+            'provincia_nacimiento' => $this->provinciaNacimiento($data['provincia_nacimiento'] ?? null),
+        ]));
+    }
+
+    private function provinciaNacimiento(mixed $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $text = trim((string) $value);
+
+        return $text === '' ? null : $text;
     }
 }

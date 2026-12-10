@@ -149,7 +149,21 @@ $basicConstanciaParams = [
     'incluir_firmas' => '1',
 ];
 $calificacionIndex = 0;
-$renderCalificacionesTable = static function (array $calificaciones) use ($alumno, $planLabel, $cursoSummary, &$calificacionIndex): void {
+$fechaPartes = static function (mixed $fecha): array {
+    $texto = (string) ($fecha ?? '');
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $texto, $partes)) {
+        return ['', ''];
+    }
+    $anio = (int) $partes[1];
+    $mes = (int) $partes[2];
+    $dia = (int) $partes[3];
+    if (!checkdate($mes, $dia, $anio)) {
+        return ['', ''];
+    }
+
+    return [(string) $mes, $partes[1]];
+};
+$renderCalificacionesTable = static function (array $calificaciones) use ($alumno, $planLabel, $cursoSummary, $fechaPartes, &$calificacionIndex): void {
     $isAprobada = static fn (array $calificacion): bool => (float) ($calificacion['nota_final'] ?? 0) >= 7
         || (float) ($calificacion['crec'] ?? 0) >= 4;
     $numeroEntero = static fn (mixed $numero): string => $numero === null || $numero === '' ? '' : (string) ceil((float) $numero);
@@ -163,6 +177,8 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
                 <th>Plan</th>
                 <th>Nota final</th>
                 <th>CREC</th>
+                <th>Mes</th>
+                <th>Año</th>
                 <th>Curso</th>
                 <th>Observaciones</th>
             </tr>
@@ -179,6 +195,9 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
                         <input class="form-control form-control-sm calificacion-number" type="number" step="1" name="nota_final[<?= e($index) ?>]" value="<?= e($numeroEntero($calificacion['nota_final'] ?? '')) ?>">
                     </td>
                     <td><input class="form-control form-control-sm calificacion-number" type="number" step="1" name="crec[<?= e($index) ?>]" value="<?= e($numeroEntero($calificacion['crec'] ?? '')) ?>"></td>
+                    <?php [$fechaMes, $fechaAnio] = $fechaPartes($calificacion['fecha'] ?? null); ?>
+                    <td><input class="form-control form-control-sm calificacion-number fecha-mes" type="number" step="1" name="fecha_mes[<?= e($index) ?>]" value="<?= e($fechaMes) ?>"></td>
+                    <td><input class="form-control form-control-sm calificacion-number fecha-anio" type="number" step="1" name="fecha_anio[<?= e($index) ?>]" value="<?= e($fechaAnio) ?>"></td>
                     <td>
                         <div class="curso-picker" data-alumno="<?= e($alumno['id'] ?? '') ?>" data-disposicion="<?= e($calificacion['disposicion'] ?? '') ?>">
                             <button class="btn btn-sm btn-outline-primary curso-associate" type="button">Asociar curso</button>
@@ -300,6 +319,7 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
             <label class="form-label">Email <input class="form-control" type="email" name="email" value="<?= e($v($persona, 'email')) ?>"></label>
             <label class="form-label">Email ABC <input class="form-control" type="email" name="email_abc" value="<?= e($v($persona, 'email_abc')) ?>"></label>
             <label class="form-label">Lugar nacimiento <input class="form-control" name="lugar_nacimiento" value="<?= e($v($persona, 'lugar_nacimiento')) ?>"></label>
+            <label class="form-label">Provincia de nacimiento <input class="form-control" name="provincia_nacimiento" value="<?= e($v($persona, 'provincia_nacimiento')) ?>" <?= $auth->canEdit() ? '' : 'disabled' ?>></label>
             <label class="form-label">Nacionalidad <input class="form-control" name="nacionalidad" value="<?= e($v($persona, 'nacionalidad')) ?>"></label>
             <label class="form-label">Domicilio <input class="form-control" name="descripcion_domicilio" value="<?= e($v($persona, 'descripcion_domicilio')) ?>"></label>
             <label class="form-label">Departamento <input class="form-control" name="departamento" value="<?= e($v($persona, 'departamento')) ?>"></label>
@@ -474,9 +494,18 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
             <?php endif; ?>
         </div>
 
-        <form method="post" action="<?= e(url('/personas/' . $persona['id'] . '/alumno/calificaciones')) ?>">
+        <form id="calificaciones-form" method="post" action="<?= e(url('/personas/' . $persona['id'] . '/alumno/calificaciones')) ?>">
             <?= $csrf->field() ?>
             <input type="hidden" name="alumno_id" value="<?= e($alumno['id']) ?>">
+            <div class="d-flex flex-wrap align-items-end gap-2 mt-3">
+                <label class="form-label mb-0">Mes
+                    <input class="form-control form-control-sm" type="number" step="1" id="fecha-lote-mes" inputmode="numeric">
+                </label>
+                <label class="form-label mb-0">Año
+                    <input class="form-control form-control-sm" type="number" step="1" id="fecha-lote-anio" inputmode="numeric">
+                </label>
+                <button class="btn btn-outline-primary btn-sm" type="button" id="completar-fechas-vacias">Completar vacías</button>
+            </div>
 
             <h3 class="h5 mt-4">Calificaciones del plan</h3>
             <?php if ($calificacionesPlan === []) : ?>
@@ -534,6 +563,21 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
 </section>
 <?php if ($alumno !== null) : ?>
 <script>
+document.getElementById('completar-fechas-vacias')?.addEventListener('click', () => {
+    const mes = document.getElementById('fecha-lote-mes')?.value.trim() ?? '';
+    const anio = document.getElementById('fecha-lote-anio')?.value.trim() ?? '';
+    document.querySelectorAll('#calificaciones-form tbody tr').forEach((fila) => {
+        const campoMes = fila.querySelector('.fecha-mes');
+        const campoAnio = fila.querySelector('.fecha-anio');
+        if (!(campoMes instanceof HTMLInputElement) || !(campoAnio instanceof HTMLInputElement)) {
+            return;
+        }
+        if (campoMes.value.trim() === '' && campoAnio.value.trim() === '') {
+            campoMes.value = mes;
+            campoAnio.value = anio;
+        }
+    });
+});
 document.getElementById('exportar-abc')?.addEventListener('click', async () => {
     const boton = document.getElementById('exportar-abc');
     const respuesta = await fetch(boton.dataset.url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' });

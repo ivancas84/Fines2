@@ -70,6 +70,7 @@ final class DocenteController extends Controller
                 'email' => $this->nullableText($request->input('email')),
                 'email_abc' => $this->nullableText($request->input('email_abc')),
                 'lugar_nacimiento' => $this->nullableText($request->input('lugar_nacimiento')),
+                'provincia_nacimiento' => $this->nullableText($request->input('provincia_nacimiento')),
                 'nacionalidad' => $this->nullableText($request->input('nacionalidad')),
                 'descripcion_domicilio' => $this->nullableText($request->input('descripcion_domicilio')),
                 'departamento' => $this->nullableText($request->input('departamento')),
