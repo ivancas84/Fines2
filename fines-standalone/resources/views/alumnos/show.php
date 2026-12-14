@@ -588,23 +588,17 @@ document.getElementById('exportar-abc')?.addEventListener('click', async () => {
     const data = await respuesta.json();
     const faltantes = Array.isArray(data.faltantes) ? data.faltantes : [];
     if (faltantes.length > 0) {
-        const sigue = window.confirm('Faltan datos:\n- ' + faltantes.join('\n- ') + '\n\n¿Descargar igual?');
+        const sigue = window.confirm('Faltan datos:\n- ' + faltantes.join('\n- ') + '\n\n¿Copiar igual?');
         if (!sigue) {
             return;
         }
     }
     const texto = JSON.stringify(data.contenido, null, 2);
-    const archivo = new Blob([texto], { type: 'application/json;charset=utf-8' });
-    const enlace = document.createElement('a');
-    enlace.href = URL.createObjectURL(archivo);
-    enlace.download = data.nombre_archivo || 'abc_sin_dni.json';
-    enlace.click();
-    URL.revokeObjectURL(enlace.href);
     try {
         await navigator.clipboard.writeText(texto);
         window.alert('JSON copiado. Pegalo en el panel de la extensión en el sistema del ABC.');
     } catch (error) {
-        window.alert('No se pudo copiar al portapapeles. El archivo se descargó igual.');
+        window.alert('No se pudo copiar al portapapeles.');
     }
 });
 </script>
