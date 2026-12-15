@@ -70,6 +70,7 @@ $yaEntregada = mb_strtolower($estadoPlanilla) === 'entregada';
         <li>Copiar y pegar desde una planilla de calificación (abrirla desde Word).</li>
         <li>Copiar y pegar desde Excel con encabezados (nombres, apellidos, documento y nota; el resto se ignora).</li>
         <li>Formatos: <strong>PF2</strong> (DNI / Alumno / Promedio), <strong>XLSX</strong> (columnas libres) o <strong>PF</strong> (columna Nombre + Final).</li>
+        <li><strong>PF2!</strong>: copiar y pegar directamente el texto de la planilla PDF, con o sin encabezado. Los ausentes no se importan.</li>
         <li>Solo se importan notas mayores o iguales a 7.</li>
     </ul>
 
@@ -108,6 +109,10 @@ $yaEntregada = mb_strtolower($estadoPlanilla) === 'entregada';
                     <?= e((string) $preview['total']) ?> filas ·
                     <?= e((string) $preview['with_changes']) ?> con cambios ·
                     <?= e((string) $preview['errors']) ?> con error
+                    <?php $omitted = (int) ($preview['omitted'] ?? 0); ?>
+                    <?php if ($omitted > 0) : ?>
+                        · <?= e((string) $omitted) ?> <?= $omitted === 1 ? 'ausente omitido' : 'ausentes omitidos' ?>
+                    <?php endif; ?>
                 </p>
             </div>
             <?php if ($canSave && $auth->canEdit()) : ?>

@@ -12,6 +12,7 @@ use FinesApp\Repositories\PlanillaCalificacionRepository;
 use FinesApp\Repositories\TomaRepository;
 use FinesApp\Support\ExcelParser;
 use FinesApp\Support\PlanillaCalificacionParser;
+use FinesApp\Support\PlanillaTextoPdfParser;
 
 final class CursoController extends Controller
 {
@@ -107,8 +108,7 @@ final class CursoController extends Controller
             Response::redirect(url('/cursos/' . rawurlencode((string) $curso['curso_id']) . '/planilla'));
         }
 
-        $rows = ExcelParser::parseIgnorePrefix($rawData);
-        $preview = $this->processRows($curso, $rows, $format, $observaciones, false);
+        $preview = $this->previewPlanilla($curso, $format, $rawData, $observaciones, false);
 
         $this->view->render('cursos/planilla', [
             'title' => 'Cargar planilla de calificación',
@@ -145,8 +145,7 @@ final class CursoController extends Controller
             Response::redirect(url('/cursos/' . rawurlencode($cursoId) . '/planilla'));
         }
 
-        $rows = ExcelParser::parseIgnorePrefix($rawData);
-        $result = $this->processRows($curso, $rows, $format, $observaciones, true);
+        $result = $this->previewPlanilla($curso, $format, $rawData, $observaciones, true);
 
         $saved = 0;
         $errors = 0;
@@ -171,6 +170,112 @@ final class CursoController extends Controller
         }
 
         Response::redirect(url('/cursos/' . rawurlencode($cursoId) . '/planilla'));
+    }
+
+    /**
+     * @return array{total: int, with_changes: int, errors: int, omitted: int, items: list<array<string, mixed>>}
+     */
+    private function previewPlanilla(
+        array $curso,
+        string $format,
+        string $rawData,
+        string $observaciones,
+        bool $persist,
+    ): array {
+        if ($format === 'PF2!') {
+            return $this->processPdfEntries(
+                $curso,
+                PlanillaTextoPdfParser::parse($rawData),
+                $observaciones,
+                $persist,
+            );
+        }
+
+        $preview = $this->processRows(
+            $curso,
+            ExcelParser::parseIgnorePrefix($rawData),
+            $format,
+            $observaciones,
+            $persist,
+        );
+        $preview['omitted'] = 0;
+
+        return $preview;
+    }
+
+    /**
+     * @param list<array{kind: 'row', row: array{DNI: string, Alumno: string, Promedio: string}}|array{kind: 'error', line: string}|array{kind: 'skip'}> $entries
+     * @return array{total: int, with_changes: int, errors: int, omitted: int, items: list<array<string, mixed>>}
+     */
+    private function processPdfEntries(
+        array $curso,
+        array $entries,
+        string $observaciones,
+        bool $persist,
+    ): array {
+        $repository = new PlanillaCalificacionRepository($this->pdo);
+        $items = [];
+        $withChanges = 0;
+        $errors = 0;
+        $omitted = 0;
+        $rowNumber = 0;
+
+        foreach ($entries as $entry) {
+            if ($entry['kind'] === 'skip') {
+                $omitted++;
+                continue;
+            }
+
+            $rowNumber++;
+            if ($entry['kind'] === 'error') {
+                $errors++;
+                $items[] = [
+                    'row_number' => $rowNumber,
+                    'ok' => false,
+                    'label' => $entry['line'],
+                    'actions' => [],
+                    'has_changes' => false,
+                    'error' => 'Línea no reconocida.',
+                    'parsed' => null,
+                    'raw' => ['line' => $entry['line']],
+                ];
+                continue;
+            }
+
+            try {
+                $parsed = PlanillaCalificacionParser::parsePf2($entry['row']);
+                $item = $repository->processRow($curso, $parsed, $observaciones, $persist);
+                $item['row_number'] = $rowNumber;
+                $item['parsed'] = $parsed;
+                $items[] = $item;
+                if (!empty($item['has_changes'])) {
+                    $withChanges++;
+                }
+                if (empty($item['ok'])) {
+                    $errors++;
+                }
+            } catch (\Throwable $throwable) {
+                $errors++;
+                $items[] = [
+                    'row_number' => $rowNumber,
+                    'ok' => false,
+                    'label' => trim((string) ($entry['row']['Alumno'] ?? 'Fila ' . $rowNumber)),
+                    'actions' => [],
+                    'has_changes' => false,
+                    'error' => $throwable->getMessage(),
+                    'parsed' => null,
+                    'raw' => $entry['row'],
+                ];
+            }
+        }
+
+        return [
+            'total' => count($items),
+            'with_changes' => $withChanges,
+            'errors' => $errors,
+            'omitted' => $omitted,
+            'items' => $items,
+        ];
     }
 
     /**

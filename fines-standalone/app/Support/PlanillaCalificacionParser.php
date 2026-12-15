@@ -6,7 +6,7 @@ namespace FinesApp\Support;
 
 final class PlanillaCalificacionParser
 {
-    public const FORMATS = ['PF2', 'XLSX', 'PF'];
+    public const FORMATS = ['PF2', 'XLSX', 'PF', 'PF2!'];
 
     /**
      * @param array<string, mixed> $row
