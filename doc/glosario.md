@@ -8,11 +8,11 @@ Representa a un alumno, distinto de la persona a la que referencia.
 
 Cada alumno referencia una persona y esa referencia es obligatoria y única. Una persona tiene como máximo un alumno y puede no tener ninguno.
 
-Un alumno puede no tener plan. Varios alumnos pueden referenciar el mismo plan. Un alumno puede no tener resolución de inscripción. Varios alumnos pueden referenciar la misma resolución.
+Un alumno puede no tener plan. Varios alumnos pueden referenciar el mismo plan. Puede no tener planificación de ingreso. Varios alumnos pueden referenciar la misma planificación. Un alumno puede no tener resolución de inscripción. Varios alumnos pueden referenciar la misma resolución.
 
 Un alumno puede tener varios registros en `alumno_comision`, en `calificacion` y en `disposicion_pendiente`.
 
-**Referencia técnica:** `alumno`. FK: `alumno.persona` → `persona.id` (NOT NULL, UNIQUE `alumno_persona_un`); `alumno.plan` → `plan.id` (NULL); `alumno.resolucion_inscripcion` → `resolucion.id` (NULL).
+**Referencia técnica:** `alumno`. FK: `alumno.persona` → `persona.id` (NOT NULL, UNIQUE `alumno_persona_un`); `alumno.plan` → `plan.id` (NULL); `alumno.planificacion_ingreso` → `planificacion.id` (NULL); `alumno.resolucion_inscripcion` → `resolucion.id` (NULL).
 
 ## Alumno comisión
 
@@ -202,7 +202,7 @@ Puede tener como máximo un alumno. Puede tener varios detalles y varias designa
 
 Representa un plan. La orientación es obligatoria. Puede no tener resolución y puede no tener distribución horaria. Esas dos referencias no son únicas: varios planes pueden compartir la misma resolución o la misma distribución horaria.
 
-Puede tener varias planificaciones. Puede estar referenciado por varios alumnos; esa referencia es opcional en el alumno.
+Puede tener varias planificaciones. Puede estar referenciado por varios alumnos a través de `alumno.plan`; esa referencia es opcional. La planificación de ingreso del alumno no apunta al plan: apunta a una planificación.
 
 `plan.pfid` no tiene tabla destino declarada.
 
@@ -212,11 +212,11 @@ Puede tener varias planificaciones. Puede estar referenciado por varios alumnos;
 
 Representa la planificación de un plan en un año y un semestre. El plan, el año y el semestre son obligatorios. No hay unicidad de esa combinación: pueden existir varias planificaciones con el mismo plan, año y semestre.
 
-Una planificación puede tener varias disposiciones. Puede estar referenciada por varias comisiones; esa referencia es opcional en la comisión.
+Una planificación puede tener varias disposiciones. Puede estar referenciada por varias comisiones; esa referencia es opcional en la comisión. Puede estar referenciada por varios alumnos como planificación de ingreso; esa referencia es opcional en el alumno.
 
 `planificacion.pfid` no tiene tabla destino declarada.
 
-**Referencia técnica:** `planificacion`. FK: `planificacion.plan` → `plan.id` (NOT NULL).
+**Referencia técnica:** `planificacion`. FK: `planificacion.plan` → `plan.id` (NOT NULL). Entrante: `alumno.planificacion_ingreso` → `planificacion.id`.
 
 ## Planilla docente
 
@@ -284,7 +284,7 @@ Tampoco queda determinada la equivalencia entre `toma.planilla_docente` y `asign
 | Concepto | Cantidad |
 | --- | ---: |
 | Entidades documentadas | 30 |
-| Claves foráneas documentadas | 45 |
+| Claves foráneas documentadas | 46 |
 | Tablas documentadas sin clave foránea saliente | 10 |
 | Grupos de columnas con nombre sugerido y sin FK | 2, listados arriba |
 

@@ -31,9 +31,7 @@ final class AlumnosComisionImportRepository
 
     /** @var list<string> */
     private const ALUMNO_COLUMNS = [
-        'plan',
-        'anio_ingreso',
-        'semestre_ingreso',
+        'planificacion_ingreso',
         'confirmado_direccion',
         'observaciones',
         'tiene_certificado',
@@ -278,7 +276,7 @@ final class AlumnosComisionImportRepository
         }
 
         $alumnoStmt = $this->pdo->prepare('
-            SELECT id, plan, anio_ingreso, semestre_ingreso, confirmado_direccion, observaciones,
+            SELECT id, planificacion_ingreso, confirmado_direccion, observaciones,
                    tiene_certificado, tiene_constancia, tiene_dni, tiene_partida, previas_completas
             FROM alumno
             WHERE persona = :persona
@@ -288,18 +286,12 @@ final class AlumnosComisionImportRepository
         $alumno = $alumnoStmt->fetch(PDO::FETCH_ASSOC);
 
         $alumnoChanges = [];
-        $anioIngreso = null;
-        $semestreIngreso = null;
-        $confirmado = 0;
+        $planificacionIngreso = $this->planificacionIngreso($planId, $row, $log);
+        $confirmado = $planificacionIngreso !== null ? 1 : 0;
         $observaciones = null;
         $bools = array_fill_keys(self::BOOL_FIELDS, 0);
 
         if ($alumno === false) {
-            $anioIngreso = $this->anioIngresoNuevo(null, (string) ($row['anio_ingreso'] ?? ''), $log);
-            if ($anioIngreso !== null) {
-                $confirmado = 1;
-            }
-            $semestreIngreso = $this->semestreIngreso($row, $log);
             $observaciones = $this->observacionesAlumno(null, (string) ($row['observaciones'] ?? ''), $log);
             foreach (self::BOOL_FIELDS as $field) {
                 if (!array_key_exists($field, $row)) {
@@ -313,18 +305,16 @@ final class AlumnosComisionImportRepository
             $alumnoId = uniqid();
             $this->pdo->prepare('
                 INSERT INTO alumno (
-                    id, persona, plan, anio_ingreso, semestre_ingreso, confirmado_direccion, observaciones,
+                    id, persona, planificacion_ingreso, confirmado_direccion, observaciones,
                     tiene_certificado, tiene_constancia, tiene_dni, tiene_partida, previas_completas
                 ) VALUES (
-                    :id, :persona, :plan, :anio_ingreso, :semestre_ingreso, :confirmado_direccion, :observaciones,
+                    :id, :persona, :planificacion_ingreso, :confirmado_direccion, :observaciones,
                     :tiene_certificado, :tiene_constancia, :tiene_dni, :tiene_partida, :previas_completas
                 )
             ')->execute([
                 'id' => $alumnoId,
                 'persona' => $personaId,
-                'plan' => $planId,
-                'anio_ingreso' => $anioIngreso,
-                'semestre_ingreso' => $semestreIngreso,
+                'planificacion_ingreso' => $planificacionIngreso,
                 'confirmado_direccion' => $confirmado,
                 'observaciones' => $observaciones,
                 'tiene_certificado' => $bools['tiene_certificado'],
@@ -339,22 +329,11 @@ final class AlumnosComisionImportRepository
         } else {
             $alumnoId = (string) $alumno['id'];
             $alumnoNuevo = false;
-            if ((string) ($alumno['plan'] ?? '') !== $planId) {
-                $alumnoChanges['plan'] = $planId;
-                $log[] = ['level' => 'warning', 'message' => 'Se actualizó el plan del alumno.'];
-            }
-            $anioNuevo = $this->anioIngresoNuevo(
-                $alumno['anio_ingreso'] !== null ? (string) $alumno['anio_ingreso'] : null,
-                (string) ($row['anio_ingreso'] ?? ''),
-                $log,
-            );
-            if ($anioNuevo !== null && $anioNuevo !== (string) ($alumno['anio_ingreso'] ?? '')) {
-                $alumnoChanges['anio_ingreso'] = $anioNuevo;
+            $actual = trim((string) ($alumno['planificacion_ingreso'] ?? ''));
+            if ($planificacionIngreso !== null && $planificacionIngreso !== $actual) {
+                $alumnoChanges['planificacion_ingreso'] = $planificacionIngreso;
                 $alumnoChanges['confirmado_direccion'] = 1;
-            }
-            $semestre = $this->semestreIngreso($row, $log);
-            if ($semestre !== null && (int) ($alumno['semestre_ingreso'] ?? 0) !== $semestre) {
-                $alumnoChanges['semestre_ingreso'] = $semestre;
+                $log[] = ['level' => 'warning', 'message' => 'Se actualizó la planificación de ingreso del alumno.'];
             }
             foreach (self::BOOL_FIELDS as $field) {
                 if (!array_key_exists($field, $row)) {
@@ -466,47 +445,39 @@ final class AlumnosComisionImportRepository
     }
 
     /**
-     * @param list<array{level: string, message: string}> $log
-     */
-    private function anioIngresoNuevo(?string $actual, string $nuevo, array &$log): ?string
-    {
-        $nuevo = trim($nuevo);
-        $tieneNuevo = $nuevo !== '';
-        $tieneActual = $actual !== null && trim($actual) !== '';
-        $anioActual = $tieneActual ? (int) substr(trim((string) $actual), 0, 1) : null;
-        $anioNuevo = $tieneNuevo ? (int) substr($nuevo, 0, 1) : null;
-        if ($tieneActual && $tieneNuevo && $anioActual > $anioNuevo) {
-            $log[] = ['level' => 'warning', 'message' => 'ERROR: En el sistema el año ingreso es mayor al de la hoja de cálculo.'];
-
-            return null;
-        }
-        if ($tieneNuevo && $anioActual !== $anioNuevo) {
-            $log[] = ['level' => 'success', 'message' => 'Se ha cargado el valor de año ingreso.'];
-
-            return $nuevo;
-        }
-
-        return null;
-    }
-
-    /**
      * @param array<string, string> $row
      * @param list<array{level: string, message: string}> $log
      */
-    private function semestreIngreso(array $row, array &$log): ?int
+    private function planificacionIngreso(string $planId, array $row, array &$log): ?string
     {
-        if (!array_key_exists('modulo', $row) || substr(trim($row['modulo']), 0, 1) === '') {
+        $anio = trim((string) ($row['anio_ingreso'] ?? ''));
+        $anio = $anio === '' ? '' : substr($anio, 0, 1);
+        $modulo = trim((string) ($row['modulo'] ?? ''));
+        if ($planId === '' || $anio === '' || $modulo === '') {
+            $log[] = ['level' => 'info', 'message' => 'Sin plan, año o módulo: no se asigna planificación de ingreso.'];
+
             return null;
         }
-        $modulo = (int) $row['modulo'];
-        if ($modulo % 2 !== 0) {
-            $log[] = ['level' => 'success', 'message' => 'Se ha asignado semestre ingreso = 1 (módulo impar).'];
+        if (!in_array($anio, ['1', '2', '3'], true)) {
+            $log[] = ['level' => 'warning', 'message' => 'El año de ingreso no es 1, 2 o 3. No se asigna planificación.'];
 
-            return 1;
+            return null;
         }
-        $log[] = ['level' => 'success', 'message' => 'Se ha asignado semestre ingreso = 2 (módulo par).'];
+        $semestre = ((int) $modulo % 2) !== 0 ? '1' : '2';
+        $ids = (new PlanificacionRepository($this->pdo))->idsPorTramo($planId, $anio, $semestre);
+        if (count($ids) === 1) {
+            $log[] = ['level' => 'success', 'message' => 'Se asigna la planificación de ingreso ' . $ids[0] . '.'];
 
-        return 2;
+            return $ids[0];
+        }
+        if (count($ids) > 1) {
+            $log[] = ['level' => 'warning', 'message' => 'Hay más de una planificación para ese plan, año y semestre. No se elige ninguna.'];
+
+            return null;
+        }
+        $log[] = ['level' => 'warning', 'message' => 'No hay una planificación para ese plan, año y semestre. No se inventa.'];
+
+        return null;
     }
 
     /**

@@ -40,8 +40,6 @@ final class PlanillaCalificacionRepository
         $cursoId = (string) ($curso['curso_id'] ?? '');
         $comisionId = (string) ($curso['comision_id'] ?? '');
         $disposicionId = (string) ($curso['disposicion_id'] ?? '');
-        $planId = (string) ($curso['plan_id'] ?? '');
-
         if ($cursoId === '' || $comisionId === '' || $disposicionId === '') {
             throw new \RuntimeException('El curso no tiene comisión o disposición asociada.');
         }
@@ -91,38 +89,29 @@ final class PlanillaCalificacionRepository
                 $personaCreated = false;
             }
 
-            $alumnoStmt = $this->pdo->prepare('SELECT id, plan FROM alumno WHERE persona = :persona LIMIT 1');
+            $alumnoStmt = $this->pdo->prepare('SELECT id, planificacion_ingreso FROM alumno WHERE persona = :persona LIMIT 1');
             $alumnoStmt->execute(['persona' => $personaId]);
             $alumno = $alumnoStmt->fetch(PDO::FETCH_ASSOC);
             $alumnoCreated = false;
 
             if ($alumno === false) {
                 $alumnoId = uniqid();
-                $actions[] = 'Crear alumno' . ($planId !== '' ? ' (plan ' . $planId . ')' : '');
+                $actions[] = 'Crear alumno';
                 $hasChanges = true;
                 $alumnoCreated = true;
                 if ($persist) {
                     $insertAlumno = $this->pdo->prepare('
-                        INSERT INTO alumno (id, persona, plan)
-                        VALUES (:id, :persona, :plan)
+                        INSERT INTO alumno (id, persona)
+                        VALUES (:id, :persona)
                     ');
                     $insertAlumno->execute([
                         'id' => $alumnoId,
                         'persona' => $personaId,
-                        'plan' => $planId !== '' ? $planId : null,
                     ]);
                 }
             } else {
                 $alumnoId = (string) $alumno['id'];
                 $actions[] = 'Alumno existente';
-                if ($planId !== '' && empty($alumno['plan'])) {
-                    $actions[] = 'Asignar plan al alumno';
-                    $hasChanges = true;
-                    if ($persist) {
-                        $updateAlumno = $this->pdo->prepare('UPDATE alumno SET plan = :plan WHERE id = :id');
-                        $updateAlumno->execute(['plan' => $planId, 'id' => $alumnoId]);
-                    }
-                }
             }
 
             $relationStmt = $this->pdo->prepare('

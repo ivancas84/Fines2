@@ -39,6 +39,7 @@ CREATE TABLE `alumno` (
   `anio_inscripcion` smallint(1) DEFAULT NULL,
   `semestre_inscripcion` smallint(1) DEFAULT NULL,
   `semestre_ingreso` smallint(1) DEFAULT NULL,
+  `planificacion_ingreso` varchar(45) DEFAULT NULL,
   `adeuda_legajo` varchar(255) DEFAULT NULL,
   `adeuda_deudores` varchar(255) DEFAULT NULL,
   `documentacion_inscripcion` varchar(255) DEFAULT NULL,
@@ -54,7 +55,8 @@ CREATE TABLE `alumno` (
   `previas_completas` tinyint(1) NOT NULL DEFAULT 0,
   `tiene_partida` tinyint(1) NOT NULL DEFAULT 0,
   `creado` timestamp NOT NULL DEFAULT current_timestamp(),
-  `confirmado_direccion` tinyint(1) NOT NULL DEFAULT 0
+  `confirmado_direccion` tinyint(1) NOT NULL DEFAULT 0,
+  `estado_abc` varchar(32) NOT NULL DEFAULT 'SIN PROCESAR'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_spanish_ci;
 
 -- --------------------------------------------------------
@@ -580,6 +582,7 @@ ALTER TABLE `alumno`
   ADD UNIQUE KEY `alumno_persona_un` (`persona`),
   ADD UNIQUE KEY `alumno_libro_folio_un` (`libro_folio`),
   ADD KEY `alumno_plan_FK` (`plan`),
+  ADD KEY `alumno_planificacion_ingreso_FK` (`planificacion_ingreso`),
   ADD KEY `alumno_resolucion_inscripcion_FK` (`resolucion_inscripcion`);
 
 --
@@ -833,7 +836,9 @@ ALTER TABLE `toma`
 ALTER TABLE `alumno`
   ADD CONSTRAINT `alumno_persona_FK` FOREIGN KEY (`persona`) REFERENCES `persona` (`id`),
   ADD CONSTRAINT `alumno_plan_FK` FOREIGN KEY (`plan`) REFERENCES `plan` (`id`),
-  ADD CONSTRAINT `alumno_resolucion_inscripcion_FK` FOREIGN KEY (`resolucion_inscripcion`) REFERENCES `resolucion` (`id`);
+  ADD CONSTRAINT `alumno_planificacion_ingreso_FK` FOREIGN KEY (`planificacion_ingreso`) REFERENCES `planificacion` (`id`),
+  ADD CONSTRAINT `alumno_resolucion_inscripcion_FK` FOREIGN KEY (`resolucion_inscripcion`) REFERENCES `resolucion` (`id`),
+  ADD CONSTRAINT `alumno_estado_abc_ck` CHECK (`estado_abc` IN ('SIN PROCESAR', 'PROCESADO', 'PROCESAR NUEVAMENTE', 'REVISAR'));
 
 --
 -- Filtros para la tabla `alumno_comision`

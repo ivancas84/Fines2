@@ -108,7 +108,7 @@ $existingLabel = $existing === null
                 <input type="radio" name="funcion" value="alumno" <?= checked($funcion, 'alumno') ?> <?= $canEdit ? '' : 'disabled' ?>>
                 <span>
                     <strong>Alumno</strong>
-                    <span>Crea también la ficha de alumno (plan e ingreso). Las comisiones se cargan después.</span>
+                    <span>Crea también la ficha de alumno (planificación de ingreso). Las comisiones se cargan después.</span>
                 </span>
             </label>
             <label class="role-option">
@@ -126,30 +126,12 @@ $existingLabel = $existing === null
         <p class="text-secondary">Opcionales. Se pueden completar después en la ficha del alumno.</p>
         <div class="form-grid">
             <label class="form-label">
-                Plan
-                <select class="form-select" name="plan" <?= $canEdit ? '' : 'disabled' ?>>
+                Planificación de ingreso
+                <select class="form-select" name="planificacion_ingreso" <?= $canEdit ? '' : 'disabled' ?>>
                     <option value="">Seleccione...</option>
-                    <?php foreach ($planes as $plan) : ?>
-                        <?php $label = trim(($plan['orientacion'] ?? '') . ' - ' . ($plan['resolucion'] ?? ''), ' -'); ?>
-                        <option value="<?= e($plan['id']) ?>" <?= selected($v($alumno, 'plan'), $plan['id']) ?>><?= e($label) ?></option>
+                    <?php foreach ($planificaciones as $planificacion) : ?>
+                        <option value="<?= e($planificacion['id']) ?>" <?= selected($v($alumno, 'planificacion_ingreso'), $planificacion['id']) ?>><?= e($planificacion['label']) ?></option>
                     <?php endforeach; ?>
-                </select>
-            </label>
-            <label class="form-label">
-                Año ing
-                <select class="form-select" name="anio_ingreso" <?= $canEdit ? '' : 'disabled' ?>>
-                    <option value="">Seleccione...</option>
-                    <option value="1" <?= selected($v($alumno, 'anio_ingreso'), '1') ?>>1</option>
-                    <option value="2" <?= selected($v($alumno, 'anio_ingreso'), '2') ?>>2</option>
-                    <option value="3" <?= selected($v($alumno, 'anio_ingreso'), '3') ?>>3</option>
-                </select>
-            </label>
-            <label class="form-label">
-                Sem ing
-                <select class="form-select" name="semestre_ingreso" <?= $canEdit ? '' : 'disabled' ?>>
-                    <option value="">Seleccione...</option>
-                    <option value="1" <?= selected($v($alumno, 'semestre_ingreso'), '1') ?>>1</option>
-                    <option value="2" <?= selected($v($alumno, 'semestre_ingreso'), '2') ?>>2</option>
                 </select>
             </label>
             <label class="form-check align-self-end">

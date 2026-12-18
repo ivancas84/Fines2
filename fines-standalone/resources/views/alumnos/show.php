@@ -94,7 +94,7 @@ $academicParams = [
     'nombres' => $v($persona, 'nombres'),
     'apellidos' => $v($persona, 'apellidos'),
     'numero_documento' => $v($persona, 'numero_documento'),
-    'anio' => $anioEnLetras($ultimaComision['planificacion_anio'] ?? ($alumno['anio_ingreso'] ?? '')),
+    'anio' => $anioEnLetras($ultimaComision['planificacion_anio'] ?? ($alumno['planificacion_anio'] ?? '')),
     'modalidad' => 'Programa Fines 2 Trayecto Secundario',
     'orientacion' => (string) ($ultimaComision['plan_orientacion'] ?? ($alumno['plan_orientacion'] ?? 'Ciencias Sociales')),
     'resolucion' => (string) ($ultimaComision['plan_resolucion'] ?? ($alumno['plan_resolucion'] ?? '2993/22')),
@@ -121,8 +121,8 @@ $matrizMateriasTable = static function (array $rows): string {
 
     return $html . '</tbody></table>';
 };
-$anioIngreso = trim($v($alumno, 'anio_ingreso'));
-$semestreIngreso = trim($v($alumno, 'semestre_ingreso'));
+$anioIngreso = trim($v($alumno, 'planificacion_anio'));
+$semestreIngreso = trim($v($alumno, 'planificacion_semestre'));
 $matrizParams = [
     'nombres' => $v($persona, 'nombres'),
     'apellidos' => $v($persona, 'apellidos'),
@@ -349,30 +349,21 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
         <input type="hidden" name="alumno_id" value="<?= e($v($alumno, 'id')) ?>">
         <div class="form-grid">
             <label class="form-label">
-                Plan
-                <select class="form-select" name="plan">
+                Planificación de ingreso
+                <select class="form-select" name="planificacion_ingreso" <?= $auth->canEdit() ? '' : 'disabled' ?>>
                     <option value="">Seleccione...</option>
-                    <?php foreach ($planes as $plan) : ?>
-                        <?php $label = trim(($plan['orientacion'] ?? '') . ' - ' . ($plan['resolucion'] ?? ''), ' -'); ?>
-                        <option value="<?= e($plan['id']) ?>" <?= selected($v($alumno, 'plan'), $plan['id']) ?>><?= e($label) ?></option>
+                    <?php foreach ($planificaciones as $planificacion) : ?>
+                        <option value="<?= e($planificacion['id']) ?>" <?= selected($v($alumno, 'planificacion_ingreso'), $planificacion['id']) ?>><?= e($planificacion['label']) ?></option>
                     <?php endforeach; ?>
                 </select>
             </label>
             <label class="form-label">
-                Año ing
-                <select class="form-select" name="anio_ingreso">
-                    <option value="">Seleccione...</option>
-                    <option value="1" <?= selected($v($alumno, 'anio_ingreso'), '1') ?>>1</option>
-                    <option value="2" <?= selected($v($alumno, 'anio_ingreso'), '2') ?>>2</option>
-                    <option value="3" <?= selected($v($alumno, 'anio_ingreso'), '3') ?>>3</option>
-                </select>
-            </label>
-            <label class="form-label">
-                Sem ing
-                <select class="form-select" name="semestre_ingreso">
-                    <option value="">Seleccione...</option>
-                    <option value="1" <?= selected($v($alumno, 'semestre_ingreso'), '1') ?>>1</option>
-                    <option value="2" <?= selected($v($alumno, 'semestre_ingreso'), '2') ?>>2</option>
+                Estado ABC
+                <?php $estadoAbc = $v($alumno, 'estado_abc') !== '' ? $v($alumno, 'estado_abc') : 'SIN PROCESAR'; ?>
+                <select class="form-select" name="estado_abc" <?= $auth->canEdit() ? '' : 'disabled' ?>>
+                    <?php foreach ($estadosAbc as $estado) : ?>
+                        <option value="<?= e($estado) ?>" <?= selected($estadoAbc, $estado) ?>><?= e($estado) ?></option>
+                    <?php endforeach; ?>
                 </select>
             </label>
             <label class="form-check align-self-end">
@@ -486,7 +477,7 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
             <div>
                 <h2>Calificaciones</h2>
             </div>
-            <?php if (!empty($alumno['plan'])) : ?>
+            <?php if (trim($v($alumno, 'planificacion_plan')) !== '') : ?>
                 <form method="post" action="<?= e(url('/personas/' . $persona['id'] . '/alumno/calificaciones/sincronizar')) ?>">
                     <?= $csrf->field() ?>
                     <button class="btn btn-outline-primary" type="submit">Sincronizar Calificaciones</button>

@@ -72,6 +72,53 @@ final class AlumnoComisionRepository
         return $row ?: null;
     }
 
+    /**
+     * Planificación de la comisión más antigua del alumno en el plan.
+     * El año y el semestre son los del tramo (1–3 y 1–2), no los del calendario.
+     *
+     * @return array{anio: string, semestre: string}|null
+     */
+    public function primeraPlanificacion(string $alumnoId, string $planId): ?array
+    {
+        $alumnoId = trim($alumnoId);
+        if ($alumnoId === '') {
+            return null;
+        }
+
+        $sql = '
+            SELECT planificacion.anio, planificacion.semestre
+            FROM alumno_comision
+            INNER JOIN comision ON comision.id = alumno_comision.comision
+            INNER JOIN planificacion ON planificacion.id = comision.planificacion
+            INNER JOIN calendario ON calendario.id = comision.calendario
+            WHERE alumno_comision.alumno = :alumno_id
+              AND planificacion.anio IN (\'1\', \'2\', \'3\')
+        ';
+        $params = ['alumno_id' => $alumnoId];
+        $planId = trim($planId);
+        if ($planId !== '') {
+            $sql .= ' AND planificacion.plan = :plan_id';
+            $params['plan_id'] = $planId;
+        }
+        $sql .= '
+            ORDER BY calendario.anio ASC,
+                     calendario.semestre ASC,
+                     alumno_comision.id ASC
+            LIMIT 1
+        ';
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute($params);
+        $row = $stmt->fetch();
+        if ($row === false) {
+            return null;
+        }
+
+        return [
+            'anio' => (string) $row['anio'],
+            'semestre' => (string) $row['semestre'],
+        ];
+    }
+
     public function estados(): array
     {
         return $this->pdo

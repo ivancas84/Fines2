@@ -11,7 +11,6 @@ namespace FinesApp\Support;
 final class AbcExport
 {
     private const ESTABLECIMIENTO = 'ESTE ESTABLECIMIENTO';
-    private const ESTABLECIMIENTO_EQUIVALENCIA = 'DISP. N° 21/22';
 
     /** @var array<string, string> */
     private const NOMBRES_PLAN = [
@@ -28,7 +27,10 @@ final class AbcExport
      */
     public static function build(array $persona, array $alumno, array $disposiciones): array
     {
-        $alumnoJson = self::alumno($persona);
+        $ingreso = self::ingreso($alumno);
+        $alumno['anio_ingreso'] = $ingreso['anio_ingreso'] === null ? '' : (string) $ingreso['anio_ingreso'];
+        $alumno['semestre_ingreso'] = $ingreso['semestre_ingreso'] === null ? '' : (string) $ingreso['semestre_ingreso'];
+        $alumnoJson = self::alumno($persona, $ingreso);
         $planJson = self::plan($alumno);
         $codigo = $planJson['codigo_abc'];
         $materias = [];
@@ -106,8 +108,50 @@ final class AbcExport
         return $calificaciones[0];
     }
 
-    /** @param array<string, mixed> $persona */
-    private static function alumno(array $persona): array
+    /**
+     * Año y semestre de la planificación de ingreso. Sin esa fila, los tres quedan vacíos.
+     *
+     * @param array<string, mixed> $alumno
+     * @return array{anio_ingreso: ?int, semestre_ingreso: ?int, origen_anio_ingreso: ?string}
+     */
+    private static function ingreso(array $alumno): array
+    {
+        $anio = self::enteroEn($alumno['planificacion_anio'] ?? null, 1, 3);
+        $semestre = self::enteroEn($alumno['planificacion_semestre'] ?? null, 1, 2);
+        if ($anio === null || $semestre === null) {
+            return [
+                'anio_ingreso' => null,
+                'semestre_ingreso' => null,
+                'origen_anio_ingreso' => null,
+            ];
+        }
+
+        return [
+            'anio_ingreso' => $anio,
+            'semestre_ingreso' => $semestre,
+            'origen_anio_ingreso' => 'ficha',
+        ];
+    }
+
+    private static function enteroEn(mixed $valor, int $minimo, int $maximo): ?int
+    {
+        $texto = trim((string) $valor);
+        if ($texto === '' || preg_match('/^\d+$/', $texto) !== 1) {
+            return null;
+        }
+        $numero = (int) $texto;
+        if ($numero < $minimo || $numero > $maximo) {
+            return null;
+        }
+
+        return $numero;
+    }
+
+    /**
+     * @param array<string, mixed> $persona
+     * @param array{anio_ingreso: ?int, semestre_ingreso: ?int, origen_anio_ingreso: ?string} $ingreso
+     */
+    private static function alumno(array $persona, array $ingreso): array
     {
         $dni = preg_replace('/\D+/', '', (string) ($persona['numero_documento'] ?? '')) ?? '';
 
@@ -121,6 +165,9 @@ final class AbcExport
             'nacionalidad' => self::nacionalidad($persona['nacionalidad'] ?? null),
             'ciudad_nacimiento' => trim((string) ($persona['lugar_nacimiento'] ?? '')),
             'provincia_nacimiento' => trim((string) ($persona['provincia_nacimiento'] ?? '')),
+            'anio_ingreso' => $ingreso['anio_ingreso'],
+            'semestre_ingreso' => $ingreso['semestre_ingreso'],
+            'origen_anio_ingreso' => $ingreso['origen_anio_ingreso'],
         ];
     }
 
@@ -159,8 +206,7 @@ final class AbcExport
         $elegida = self::elegirCalificacion($filas);
         $anioPlan = trim((string) ($disposicion['anio'] ?? ''));
         $semestre = trim((string) ($disposicion['semestre'] ?? ''));
-        $equivalencia = self::esEquivalencia($alumno, $anioPlan, $semestre);
-        if (!$equivalencia && ($elegida === null || !self::esAprobada($elegida))) {
+        if (self::esEquivalencia($alumno, $anioPlan, $semestre) || $elegida === null || !self::esAprobada($elegida)) {
             return [];
         }
 
@@ -189,11 +235,11 @@ final class AbcExport
                 'id_planfines' => (string) ($disposicion['id'] ?? ''),
                 'anio' => $anio,
                 'nombre' => $nombre,
-                'calificacion' => $equivalencia ? 'APROBADO' : self::calificacion($elegida ?? []),
-                'condicion' => $equivalencia ? 'EQUIVALENCIA' : 'REGULAR',
+                'calificacion' => self::calificacion($elegida),
+                'condicion' => 'REGULAR',
                 'mes' => self::mes($elegida),
                 'anio_aprobacion' => self::anioAprobacion($elegida),
-                'establecimiento' => $equivalencia ? self::ESTABLECIMIENTO_EQUIVALENCIA : self::ESTABLECIMIENTO,
+                'establecimiento' => self::ESTABLECIMIENTO,
                 'codigo_abc' => $codigoMateria,
             ];
             if ($codigo === '4878') {

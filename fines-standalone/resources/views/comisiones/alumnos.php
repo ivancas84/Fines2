@@ -16,12 +16,12 @@ $sexoLabel = static fn (mixed $sexo): string => match ((int) $sexo) {
     default => '',
 };
 $tramoIngreso = static function (array $alumno): string {
-    $anio = trim((string) ($alumno['anio_ingreso'] ?? ''));
+    $anio = trim((string) ($alumno['planificacion_anio'] ?? ''));
     if ($anio === '') {
         return '';
     }
 
-    $semestre = trim((string) ($alumno['semestre_ingreso'] ?? ''));
+    $semestre = trim((string) ($alumno['planificacion_semestre'] ?? ''));
     return $anio . '° ' . ($semestre !== '' ? $semestre : '1') . 'C';
 };
 $normalizeDni = static fn (mixed $dni): string => preg_replace('/\D+/', '', (string) $dni) ?? '';
@@ -131,8 +131,21 @@ $esTramoFinal = (int) ($comision['planificacion_anio'] ?? 0) === 3
 <?php if ($alumnos === []) : ?>
     <div class="empty-state">No se encontraron alumnos para esta comision.</div>
 <?php else : ?>
+    <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
+        <label class="form-label mb-0">
+            Estado ABC
+            <select class="form-select" id="filtro-estado-abc">
+                <option value="" selected>Todos</option>
+                <option value="SIN PROCESAR">SIN PROCESAR</option>
+                <option value="PROCESADO">PROCESADO</option>
+                <option value="PROCESAR NUEVAMENTE">PROCESAR NUEVAMENTE</option>
+                <option value="REVISAR">REVISAR</option>
+            </select>
+        </label>
+        <p class="small text-secondary mb-2" id="filtro-estado-abc-conteo"></p>
+    </div>
     <div class="table-responsive">
-        <table class="table table-hover align-middle app-table">
+        <table class="table table-hover align-middle app-table" id="alumnos-locales">
             <thead>
             <tr>
                 <th>Alumno</th>
@@ -141,6 +154,7 @@ $esTramoFinal = (int) ($comision['planificacion_anio'] ?? 0) === 3
                 <th>Nacimiento</th>
                 <th>Sexo</th>
                 <th>Ingreso</th>
+                <th>Estado ABC</th>
                 <th>Aprobadas</th>
                 <th>Estado</th>
                 <?php if ($programaFines['connected'] && empty($programaFines['error']) && ($comision['pfid'] ?? '') !== '') : ?>
@@ -159,7 +173,7 @@ $esTramoFinal = (int) ($comision['planificacion_anio'] ?? 0) === 3
                 $fechaNacimiento = persona_fecha_nacimiento($alumno);
                 $dni = $normalizeDni($alumno['numero_documento'] ?? '');
                 ?>
-                <tr>
+                <tr data-estado-abc="<?= e((string) ($alumno['estado_abc'] ?? '')) ?>">
                     <td>
                         <strong><?= e(trim(($alumno['apellidos'] ?? '') . ', ' . ($alumno['nombres'] ?? ''), ' ,')) ?></strong>
                     </td>
@@ -171,6 +185,7 @@ $esTramoFinal = (int) ($comision['planificacion_anio'] ?? 0) === 3
                     <td><?= e($fechaNacimiento) ?></td>
                     <td><?= e($sexoLabel($alumno['sexo'] ?? null)) ?></td>
                     <td><?= e($tramoIngreso($alumno)) ?></td>
+                    <td><?= e((string) ($alumno['estado_abc'] ?? '')) ?></td>
                     <td>
                         <?php if (($alumno['aprobadas_por_tramo'] ?? []) === [] && (int) ($alumno['aprobadas_otros_planes'] ?? 0) === 0) : ?>
                             <span class="text-secondary">Sin calificaciones aprobadas</span>
@@ -219,6 +234,27 @@ $esTramoFinal = (int) ($comision['planificacion_anio'] ?? 0) === 3
         </table>
     </div>
     <p class="small text-secondary">Las calificaciones aprobadas se agrupan por año y semestre desde el tramo de ingreso del alumno.</p>
+    <script>
+        (function () {
+            var filtro = document.getElementById('filtro-estado-abc');
+            var conteo = document.getElementById('filtro-estado-abc-conteo');
+            var filas = Array.prototype.slice.call(document.querySelectorAll('#alumnos-locales tbody tr'));
+            function aplicar() {
+                var valor = filtro.value;
+                var visibles = 0;
+                filas.forEach(function (fila) {
+                    var mostrar = valor === '' || fila.getAttribute('data-estado-abc') === valor;
+                    fila.hidden = !mostrar;
+                    if (mostrar) {
+                        visibles += 1;
+                    }
+                });
+                conteo.textContent = visibles + ' de ' + filas.length + ' filas';
+            }
+            filtro.addEventListener('change', aplicar);
+            aplicar();
+        })();
+    </script>
 <?php endif; ?>
 
 <?php if ($programaFines['connected'] && empty($programaFines['error']) && ($comision['pfid'] ?? '') !== '') : ?>

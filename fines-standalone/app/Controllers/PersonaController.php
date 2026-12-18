@@ -9,7 +9,7 @@ use FinesApp\Core\Response;
 use FinesApp\Core\Session;
 use FinesApp\Repositories\AlumnoRepository;
 use FinesApp\Repositories\PersonaRepository;
-use FinesApp\Repositories\PlanRepository;
+use FinesApp\Repositories\PlanificacionRepository;
 
 final class PersonaController extends Controller
 {
@@ -87,6 +87,14 @@ final class PersonaController extends Controller
                 }
             }
 
+            if ($funcion === 'alumno') {
+                $planificacionId = $this->nullableText($request->input('planificacion_ingreso'));
+                if ($planificacionId !== null && !(new PlanificacionRepository($this->pdo))->exists($planificacionId)) {
+                    $this->renderForm($personaValues, $funcion, $alumnoValues, 'La planificación elegida no existe.');
+                    return;
+                }
+            }
+
             $this->pdo->beginTransaction();
             try {
                 $personaId = $repository->create($data);
@@ -148,7 +156,7 @@ final class PersonaController extends Controller
             'persona' => $persona,
             'funcion' => $funcion,
             'alumno' => $alumno,
-            'planes' => (new PlanRepository($this->pdo))->all(),
+            'planificaciones' => (new PlanificacionRepository($this->pdo))->opciones(),
             'existing' => $existing,
             'error' => $error,
         ]);
@@ -205,9 +213,7 @@ final class PersonaController extends Controller
 
     /**
      * @return array{
-     *   plan: ?string,
-     *   anio_ingreso: ?string,
-     *   semestre_ingreso: ?int,
+     *   planificacion_ingreso: ?string,
      *   fecha_titulacion: ?string,
      *   libro: ?string,
      *   folio: ?string,
@@ -218,9 +224,7 @@ final class PersonaController extends Controller
     private function alumnoInsertData(Request $request): array
     {
         return [
-            'plan' => $this->nullableText($request->input('plan')),
-            'anio_ingreso' => $this->nullableText($request->input('anio_ingreso')),
-            'semestre_ingreso' => $this->nullableInt($request->input('semestre_ingreso')),
+            'planificacion_ingreso' => $this->nullableText($request->input('planificacion_ingreso')),
             'fecha_titulacion' => $this->nullableText($request->input('fecha_titulacion')),
             'libro' => $this->nullableText($request->input('libro')),
             'folio' => $this->nullableText($request->input('folio')),
@@ -268,9 +272,7 @@ final class PersonaController extends Controller
     private function emptyAlumnoValues(): array
     {
         return [
-            'plan' => '',
-            'anio_ingreso' => '',
-            'semestre_ingreso' => '',
+            'planificacion_ingreso' => '',
             'fecha_titulacion' => '',
             'libro' => '',
             'folio' => '',
@@ -294,9 +296,7 @@ final class PersonaController extends Controller
     private function alumnoValuesFromRequest(Request $request): array
     {
         return [
-            'plan' => (string) $request->input('plan', ''),
-            'anio_ingreso' => (string) $request->input('anio_ingreso', ''),
-            'semestre_ingreso' => (string) $request->input('semestre_ingreso', ''),
+            'planificacion_ingreso' => (string) $request->input('planificacion_ingreso', ''),
             'fecha_titulacion' => (string) $request->input('fecha_titulacion', ''),
             'libro' => (string) $request->input('libro', ''),
             'folio' => (string) $request->input('folio', ''),

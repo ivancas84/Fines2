@@ -1623,9 +1623,10 @@ final class ComisionRepository
                    alumno_comision.estado,
                    alumno.id AS alumno_id,
                    alumno.persona AS persona_id,
-                   alumno.plan AS alumno_plan_id,
-                   alumno.anio_ingreso,
-                   alumno.semestre_ingreso,
+                   planificacion.plan AS alumno_plan_id,
+                   planificacion.anio AS planificacion_anio,
+                   planificacion.semestre AS planificacion_semestre,
+                   alumno.estado_abc,
                    persona.apellidos,
                    persona.nombres,
                    persona.cuil1,
@@ -1641,6 +1642,7 @@ final class ComisionRepository
             FROM alumno_comision
             INNER JOIN alumno ON alumno.id = alumno_comision.alumno
             INNER JOIN persona ON persona.id = alumno.persona
+            LEFT JOIN planificacion ON planificacion.id = alumno.planificacion_ingreso
             WHERE alumno_comision.comision = :comision_id
             ORDER BY alumno_comision.activo DESC,
                      persona.apellidos ASC,
@@ -1762,7 +1764,7 @@ final class ComisionRepository
         $this->pdo->beginTransaction();
         try {
             $comisionStmt = $this->pdo->prepare("
-                SELECT comision.id, planificacion.plan
+                SELECT comision.id, comision.planificacion AS planificacion_id, planificacion.plan
                 FROM comision
                 LEFT JOIN planificacion ON planificacion.id = comision.planificacion
                 WHERE comision.id = :id
@@ -1827,14 +1829,15 @@ final class ComisionRepository
             $alumnoCreated = false;
             if ($alumnoId === false) {
                 $alumnoId = uniqid();
+                $planificacionIngreso = trim((string) ($comision['planificacion_id'] ?? ''));
                 $insertAlumno = $this->pdo->prepare("
-                    INSERT INTO alumno (id, persona, plan)
-                    VALUES (:id, :persona, :plan)
+                    INSERT INTO alumno (id, persona, planificacion_ingreso)
+                    VALUES (:id, :persona, :planificacion_ingreso)
                 ");
                 $insertAlumno->execute([
                     'id' => $alumnoId,
                     'persona' => $personaId,
-                    'plan' => $comision['plan'] ?: null,
+                    'planificacion_ingreso' => $planificacionIngreso !== '' ? $planificacionIngreso : null,
                 ]);
                 $alumnoCreated = true;
             } else {
@@ -1985,12 +1988,12 @@ final class ComisionRepository
 
     private function tramoIngresoShort(array $alumno): string
     {
-        $anio = trim((string) ($alumno['anio_ingreso'] ?? ''));
+        $anio = trim((string) ($alumno['planificacion_anio'] ?? ''));
         if ($anio === '') {
             return '11';
         }
 
-        $semestre = trim((string) ($alumno['semestre_ingreso'] ?? ''));
+        $semestre = trim((string) ($alumno['planificacion_semestre'] ?? ''));
 
         return $anio . ($semestre !== '' ? $semestre : '1');
     }

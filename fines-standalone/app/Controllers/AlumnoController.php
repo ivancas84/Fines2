@@ -17,7 +17,7 @@ use FinesApp\Repositories\AlumnoRepository;
 use FinesApp\Repositories\CalificacionRepository;
 use FinesApp\Repositories\DetallePersonaRepository;
 use FinesApp\Repositories\PersonaRepository;
-use FinesApp\Repositories\PlanRepository;
+use FinesApp\Repositories\PlanificacionRepository;
 
 final class AlumnoController extends Controller
 {
@@ -38,7 +38,8 @@ final class AlumnoController extends Controller
         $alumnoId = $alumno['id'] ?? null;
         $calificacionRepository = new CalificacionRepository($this->pdo);
         $alumnoComisionRepository = new AlumnoComisionRepository($this->pdo);
-        $tienePlan = $alumnoId && !empty($alumno['plan']);
+        $planId = trim((string) ($alumno['planificacion_plan'] ?? ''));
+        $tienePlan = $alumnoId && $planId !== '';
         $programaFines = [
             'connected' => (new ProgramaFinesSession())->connected(),
             'exists' => false,
@@ -63,24 +64,25 @@ final class AlumnoController extends Controller
             'title' => 'Alumno',
             'persona' => $persona,
             'alumno' => $alumno,
-            'planes' => (new PlanRepository($this->pdo))->all(),
+            'planificaciones' => (new PlanificacionRepository($this->pdo))->opciones(),
             'comisiones' => $alumnoId ? $alumnoComisionRepository->byAlumno((string) $alumnoId) : [],
             'ultimaComision' => $alumnoId ? $alumnoComisionRepository->latestByAlumno((string) $alumnoId) : null,
             'estadosComision' => $alumnoId ? $alumnoComisionRepository->estados() : [],
             'calificacionesPlan' => $tienePlan ? $calificacionRepository->byAlumnoPlanTramo(
                 (string) $alumnoId,
-                (string) $alumno['plan'],
+                $planId,
                 $calificacionRepository->tramoIngresoShort($alumno),
             ) : [],
             'calificacionesOtroPlan' => $tienePlan ? $calificacionRepository->aprobadasByAlumnoNotInPlan(
                 (string) $alumnoId,
-                (string) $alumno['plan'],
+                $planId,
             ) : [],
             'calificacionesMatriz' => $tienePlan ? $calificacionRepository->matrizByAlumnoPlan($alumno) : [],
             'detalles' => (new DetallePersonaRepository($this->pdo))->byPersona($personaId),
             'notice' => flash('notice'),
             'error' => flash('error'),
             'programaFines' => $programaFines,
+            'estadosAbc' => AlumnoRepository::ESTADOS_ABC,
         ]);
     }
 
@@ -94,7 +96,7 @@ final class AlumnoController extends Controller
         }
 
         $alumno = (new AlumnoRepository($this->pdo))->byPersona($personaId) ?? [];
-        $planId = trim((string) ($alumno['plan'] ?? ''));
+        $planId = trim((string) ($alumno['planificacion_plan'] ?? ''));
         $lectura = [
             'plan_codigo_abc' => null,
             'plan_orientacion' => (string) ($alumno['plan_orientacion'] ?? ''),
@@ -108,8 +110,8 @@ final class AlumnoController extends Controller
             'plan' => $planId,
             'plan_codigo_abc' => $lectura['plan_codigo_abc'],
             'plan_orientacion' => $lectura['plan_orientacion'],
-            'anio_ingreso' => (string) ($alumno['anio_ingreso'] ?? ''),
-            'semestre_ingreso' => (string) ($alumno['semestre_ingreso'] ?? ''),
+            'planificacion_anio' => (string) ($alumno['planificacion_anio'] ?? ''),
+            'planificacion_semestre' => (string) ($alumno['planificacion_semestre'] ?? ''),
         ], $lectura['disposiciones']);
 
         header('Cache-Control: no-store');
@@ -191,15 +193,27 @@ final class AlumnoController extends Controller
         $this->csrf->validate($request->input('_token'));
 
         $personaId = (string) ($vars['id'] ?? '');
-        (new AlumnoRepository($this->pdo))->save($personaId, $request->input('alumno_id'), [
-            'plan' => $request->input('plan'),
-            'anio_ingreso' => $request->input('anio_ingreso'),
-            'semestre_ingreso' => $this->nullableInt($request->input('semestre_ingreso')),
+        $alumnoId = $request->input('alumno_id');
+        $estadoAbc = $this->estadoAbcRecibido($request, $alumnoId === null || $alumnoId === '');
+        if ($estadoAbc === null) {
+            Session::flash('error', 'El estado ABC no es uno de los valores permitidos.');
+            Response::redirect(url("/personas/{$personaId}/alumno"));
+        }
+
+        $planificacionId = $this->nullableText($request->input('planificacion_ingreso'));
+        if ($planificacionId !== null && !(new PlanificacionRepository($this->pdo))->exists($planificacionId)) {
+            Session::flash('error', 'La planificación elegida no existe.');
+            Response::redirect(url("/personas/{$personaId}/alumno"));
+        }
+
+        (new AlumnoRepository($this->pdo))->save($personaId, $alumnoId, [
+            'planificacion_ingreso' => $planificacionId,
             'fecha_titulacion' => $request->input('fecha_titulacion') ?: null,
             'libro' => $this->nullableText($request->input('libro')),
             'folio' => $this->nullableText($request->input('folio')),
             'observaciones' => $request->input('observaciones'),
             'confirmado_direccion' => $request->checkbox('confirmado_direccion'),
+            'estado_abc' => $estadoAbc,
         ]);
 
         Session::flash('notice', 'Datos de alumno guardados.');
@@ -329,6 +343,16 @@ final class AlumnoController extends Controller
     private function nullableInt(?string $value): ?int
     {
         return $value === null || $value === '' ? null : (int) $value;
+    }
+
+    private function estadoAbcRecibido(Request $request, bool $esAlta): ?string
+    {
+        $estado = $request->input('estado_abc');
+        if ($estado === null || $estado === '') {
+            return $esAlta ? 'SIN PROCESAR' : null;
+        }
+
+        return in_array($estado, AlumnoRepository::ESTADOS_ABC, true) ? $estado : null;
     }
 
     private function nullableText(?string $value): ?string

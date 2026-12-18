@@ -8,6 +8,14 @@ use PDO;
 
 final class AlumnoRepository
 {
+    /** @var list<string> */
+    public const ESTADOS_ABC = [
+        'SIN PROCESAR',
+        'PROCESADO',
+        'PROCESAR NUEVAMENTE',
+        'REVISAR',
+    ];
+
     public function __construct(private readonly PDO $pdo)
     {
     }
@@ -15,9 +23,15 @@ final class AlumnoRepository
     public function byPersona(string $personaId): ?array
     {
         $stmt = $this->pdo->prepare("
-            SELECT alumno.*, plan.orientacion AS plan_orientacion, plan.resolucion AS plan_resolucion
+            SELECT alumno.*,
+                   planificacion.anio AS planificacion_anio,
+                   planificacion.semestre AS planificacion_semestre,
+                   planificacion.plan AS planificacion_plan,
+                   plan.orientacion AS plan_orientacion,
+                   plan.resolucion AS plan_resolucion
             FROM alumno
-            LEFT JOIN plan ON plan.id = alumno.plan
+            LEFT JOIN planificacion ON planificacion.id = alumno.planificacion_ingreso
+            LEFT JOIN plan ON plan.id = planificacion.plan
             WHERE alumno.persona = :persona_id
         ");
         $stmt->execute(['persona_id' => $personaId]);
@@ -28,23 +42,24 @@ final class AlumnoRepository
 
     public function save(string $personaId, ?string $alumnoId, array $data): string
     {
+        $estadoAbc = self::estadoAbc($data);
+
         if ($alumnoId === null || $alumnoId === '') {
             $alumnoId = uniqid();
             $sql = "
-                INSERT INTO alumno (id, persona, plan, anio_ingreso, semestre_ingreso, fecha_titulacion, libro, folio, observaciones, confirmado_direccion)
-                VALUES (:id, :persona, :plan, :anio_ingreso, :semestre_ingreso, :fecha_titulacion, :libro, :folio, :observaciones, :confirmado_direccion)
+                INSERT INTO alumno (id, persona, planificacion_ingreso, fecha_titulacion, libro, folio, observaciones, confirmado_direccion, estado_abc)
+                VALUES (:id, :persona, :planificacion_ingreso, :fecha_titulacion, :libro, :folio, :observaciones, :confirmado_direccion, :estado_abc)
             ";
         } else {
             $sql = "
                 UPDATE alumno
-                SET plan = :plan,
-                    anio_ingreso = :anio_ingreso,
-                    semestre_ingreso = :semestre_ingreso,
+                SET planificacion_ingreso = :planificacion_ingreso,
                     fecha_titulacion = :fecha_titulacion,
                     libro = :libro,
                     folio = :folio,
                     observaciones = :observaciones,
-                    confirmado_direccion = :confirmado_direccion
+                    confirmado_direccion = :confirmado_direccion,
+                    estado_abc = :estado_abc
                 WHERE id = :id AND persona = :persona
             ";
         }
@@ -53,8 +68,20 @@ final class AlumnoRepository
         $stmt->execute(array_merge($data, [
             'id' => $alumnoId,
             'persona' => $personaId,
+            'estado_abc' => $estadoAbc,
         ]));
 
         return $alumnoId;
+    }
+
+    /** @param array<string, mixed> $data */
+    private static function estadoAbc(array $data): string
+    {
+        $estado = $data['estado_abc'] ?? null;
+        if (!is_string($estado) || $estado === '') {
+            return 'SIN PROCESAR';
+        }
+
+        return $estado;
     }
 }

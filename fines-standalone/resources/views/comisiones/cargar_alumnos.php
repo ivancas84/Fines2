@@ -46,8 +46,7 @@ $backCalendario = ($comision['calendario_id'] ?? '') !== ''
         <li><code>apellidos</code></li>
         <li><code>cuil_dni</code> (obligatorio; también acepta <code>dni_cuil</code>). DNI de 7 u 8 dígitos, o CUIL de 11.</li>
         <li><code>fecha_nacimiento</code> en formato aaaa-mm-dd</li>
-        <li><code>anio_ingreso</code></li>
-        <li><code>modulo</code> (impar: semestre 1; par: semestre 2)</li>
+        <li><code>anio_ingreso</code> y <code>modulo</code> buscan una planificación ya existente del plan de la comisión. Si no hay una sola, no se inventa.</li>
         <li><code>observaciones</code></li>
         <li><code>tiene_dni</code>, <code>tiene_partida</code>, <code>tiene_constancia</code>, <code>tiene_certificado</code>, <code>previas_completas</code></li>
     </ul>

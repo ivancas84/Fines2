@@ -134,7 +134,7 @@ final class CalificacionRepository
     public function sincronizarByAlumno(array $alumno): array
     {
         $alumnoId = (string) ($alumno['id'] ?? '');
-        $planId = (string) ($alumno['plan'] ?? '');
+        $planId = (string) ($alumno['planificacion_plan'] ?? '');
         if ($alumnoId === '' || $planId === '') {
             throw new \InvalidArgumentException('El alumno debe tener un plan para sincronizar calificaciones.');
         }
@@ -336,12 +336,12 @@ final class CalificacionRepository
     public function matrizByAlumnoPlan(array $alumno): array
     {
         $alumnoId = trim((string) ($alumno['id'] ?? ''));
-        $planId = trim((string) ($alumno['plan'] ?? ''));
+        $planId = trim((string) ($alumno['planificacion_plan'] ?? ''));
         if ($alumnoId === '' || $planId === '') {
             return [];
         }
 
-        $anioIngreso = trim((string) ($alumno['anio_ingreso'] ?? ''));
+        $anioIngreso = trim((string) ($alumno['planificacion_anio'] ?? ''));
         $tramoIngreso = $anioIngreso === '' ? '' : $this->tramoIngresoShort($alumno);
 
         $stmt = $this->pdo->prepare("
@@ -430,12 +430,12 @@ final class CalificacionRepository
 
     public function tramoIngresoShort(array $alumno): string
     {
-        $anioIngreso = (string) ($alumno['anio_ingreso'] ?? '');
+        $anioIngreso = (string) ($alumno['planificacion_anio'] ?? '');
         if ($anioIngreso === '') {
             return '11';
         }
 
-        $semestreIngreso = (string) ($alumno['semestre_ingreso'] ?? '');
+        $semestreIngreso = (string) ($alumno['planificacion_semestre'] ?? '');
 
         return $anioIngreso . ($semestreIngreso !== '' ? $semestreIngreso : '1');
     }
