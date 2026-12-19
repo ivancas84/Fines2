@@ -1,6 +1,6 @@
 /* Normalización y asociación de materias planfines -> ABC (v2).
  * Funciones puras: se usan en la extensión y en los tests de Node.
- * v3: 3 planes (FINES 2 Cs. Sociales 723, FINES 2 Gestión 724, DEJAyAM 4878); orientación distingue 723 vs 724. */
+ * v4: año/semestre de ingreso -> equivalencias. v3: 3 planes (FINES 2 Cs. Sociales 723, FINES 2 Gestión 724, DEJAyAM 4878); orientación distingue 723 vs 724. */
 (function (root) {
   'use strict';
 
@@ -319,10 +319,145 @@
     return res;
   }
 
+
+  // ------------------------------------------------------------------ v4: año/semestre de ingreso -> equivalencias
+  function enteroONull(v) {
+    if (v === null || v === undefined || String(v).trim() === '') return { v: null, invalido: false };
+    var t = String(v).trim().replace(',', '.');
+    if (!/^\d+(\.0+)?$/.test(t)) return { v: null, invalido: true };
+    return { v: parseInt(t, 10), invalido: false };
+  }
+  /**
+   * Lee año y semestre de ingreso: alumno.anio_ingreso / alumno.semestre_ingreso (o en la raíz).
+   * Semestre omitido/null con año presente -> 1.
+   * Devuelve {anio: 1|2|3|null, semestre: 1|2, semestreDado, origen, invalidoAnio, invalidoSem}.
+   */
+  function boolDe(v) {
+    if (v === true || v === 1) return true;
+    if (v === false || v === 0 || v === null || v === undefined) return false;
+    var t = String(v).trim().toLowerCase();
+    return t === 'true' || t === '1' || t === 'si' || t === 'sí' || t === 's';
+  }
+  /** v5: planificación de ingreso (alumno.planificacion_ingreso o en la raíz). null si no viene. */
+  function readPlanificacion(data) {
+    data = data || {};
+    var al = data.alumno || {};
+    var p = (al.planificacion_ingreso !== undefined && al.planificacion_ingreso !== null) ? al.planificacion_ingreso : data.planificacion_ingreso;
+    if (p === undefined || p === null || p === '') return null;
+    if (typeof p !== 'object' || Array.isArray(p)) return { invalido: true, raw: p };
+    var m = enteroONull(p.modulo), a = enteroONull(p.anio), s = enteroONull(p.semestre);
+    var out = { id: isBlankV(p.id) ? null : String(p.id), nombre: isBlankV(p.nombre) ? null : String(p.nombre),
+      inicial: boolDe(p.inicial), modulo: null, anio: null, semestre: null,
+      invalidoModulo: m.invalido || (m.v !== null && !(m.v >= 1 && m.v <= 6)),
+      invalidoAnio: a.invalido || (a.v !== null && !(a.v >= 1 && a.v <= 3)),
+      invalidoSem: s.invalido || (s.v !== null && !(s.v >= 1 && s.v <= 2)), rawModulo: p.modulo };
+    if (!out.invalidoModulo && m.v !== null) out.modulo = m.v;
+    if (!out.invalidoAnio && a.v !== null) out.anio = a.v;
+    if (!out.invalidoSem && s.v !== null) out.semestre = s.v;
+    if (out.modulo) {   // completar año/semestre desde el módulo si faltan
+      if (!out.anio) out.anio = Math.ceil(out.modulo / 2);
+      if (!out.semestre) out.semestre = out.modulo % 2 === 1 ? 1 : 2;
+    }
+    return out;
+  }
+
+  function readIngreso(data) {
+    data = data || {};
+    var al = data.alumno || {};
+    var ra = !isBlankV(al.anio_ingreso) ? al.anio_ingreso : data.anio_ingreso;
+    var rs = !isBlankV(al.semestre_ingreso) ? al.semestre_ingreso : data.semestre_ingreso;
+    var a = enteroONull(ra), s = enteroONull(rs);
+    var out = { anio: null, semestre: 1, semestreDado: s.v !== null, origen: al.origen_anio_ingreso || data.origen_anio_ingreso || null,
+      invalidoAnio: a.invalido || (a.v !== null && !(a.v >= 1 && a.v <= 3)), invalidoSem: s.invalido || (s.v !== null && !(s.v >= 1 && s.v <= 2)),
+      rawAnio: ra, rawSem: rs, plan: null, inicial: false, modulo: null, fuente: null };
+    if (!out.invalidoAnio && a.v !== null) { out.anio = a.v; out.fuente = 'anio_ingreso'; }
+    if (!out.invalidoSem && s.v !== null) out.semestre = s.v;
+    // v5: planificación de ingreso
+    var pl = readPlanificacion(data);
+    if (pl && !pl.invalido) {
+      out.plan = pl;
+      out.inicial = pl.inicial;
+      if (pl.inicial) { out.anio = null; out.modulo = null; out.fuente = 'planificacion'; return out; }
+      if (pl.modulo) out.modulo = pl.modulo;
+      if (!out.anio && pl.anio) {   // derivar año/semestre de la planificación si falta anio_ingreso
+        out.anio = pl.anio; out.fuente = 'planificacion';
+        if (s.v === null && pl.semestre) out.semestre = pl.semestre;
+      }
+      if (out.modulo && !out.anio) { out.anio = Math.ceil(out.modulo / 2); out.semestre = out.modulo % 2 === 1 ? 1 : 2; out.fuente = 'planificacion'; }
+    } else if (pl && pl.invalido) out.planInvalida = true;
+    return out;
+  }
+  function isBlankV(v) { return v === undefined || v === null || String(v).trim() === ''; }
+
+  /** módulo de una fila del ABC ("M3 - MATEMÁTICA 3" -> 3) o null si no tiene prefijo */
+  function moduloDeFila(nombre) { return parseMateria(nombre).modulo; }
+
+  /** primer cuatrimestre del año: M1 (1°), M3 (2°), M5 (3°) */
+  function esModuloPrimerSemestre(mod) { return mod === 1 || mod === 3 || mod === 5; }
+
+  /**
+   * ¿La fila es anterior al ingreso?
+   * rows con {anio, nombre}. ingreso {anio, semestre}. conModulos: si la tabla tiene módulos (DEJAyAM).
+   */
+  function esFilaPreviaAlIngreso(row, ingreso, conModulos) {
+    if (!ingreso || ingreso.inicial) return false;
+    // v5: con módulo de la planificación (DEJAyAM), anteriores = módulo de la fila < módulo de ingreso
+    if (ingreso.modulo && conModulos) {
+      var mf = row.modulo !== undefined && row.modulo !== null ? row.modulo : moduloDeFila(row.nombre);
+      if (mf) return mf < ingreso.modulo;
+    }
+    if (!(ingreso.anio >= 1 && ingreso.anio <= 3)) return false;
+    var an = +row.anio;
+    if (!an) return false;
+    if (an < ingreso.anio) return true;
+    if (ingreso.semestre === 2 && an === ingreso.anio && conModulos) {
+      var mod = row.modulo !== undefined && row.modulo !== null ? row.modulo : moduloDeFila(row.nombre);
+      return esModuloPrimerSemestre(mod);
+    }
+    return false;
+  }
+
+  /**
+   * Filas elegibles para auto-equivalencia.
+   * matched: objeto {rowId: 1} de filas asociadas a materias del JSON (ganan siempre).
+   * Devuelve {ids, conModulos, avisoFinesSemestre}.
+   */
+  function filasEquivalencia(rows, matched, ingreso) {
+    matched = matched || {};
+    var conModulos = rows.some(function (r) { return moduloDeFila(r.nombre) !== null; });
+    var ids = [];
+    rows.forEach(function (r) {
+      if (matched[r.id] || matched[String(r.id)]) return;
+      if (esFilaPreviaAlIngreso(r, ingreso, conModulos)) ids.push(r.id);
+    });
+    var aviso = !!(ingreso && !ingreso.inicial && ingreso.anio >= 1 && ingreso.semestre === 2 && !conModulos && rows.length);
+    return { ids: ids, conModulos: conModulos, avisoFinesSemestre: aviso };
+  }
+
+  /** texto del alcance: "1° y 2° año", "1° año y M3", "M1" */
+  function alcanceEquivalencias(ingreso, conModulos) {
+    if (!ingreso || ingreso.inicial) return 'ninguna';
+    if (ingreso.modulo && conModulos) {
+      if (ingreso.modulo <= 1) return 'ninguna';
+      return ingreso.modulo === 2 ? 'M1' : 'M1–M' + (ingreso.modulo - 1);
+    }
+    if (!(ingreso.anio >= 1 && ingreso.anio <= 3)) return 'ninguna';
+    var prev = [];
+    for (var a = 1; a < ingreso.anio; a++) prev.push(a + '° año');
+    var txt = prev.length > 1 ? prev.slice(0, -1).join(', ') + ' y ' + prev[prev.length - 1] : (prev[0] || '');
+    if (ingreso.semestre === 2 && conModulos) {
+      var m = 'M' + (2 * ingreso.anio - 1);
+      txt = txt ? txt + ' y ' + m : m;
+    }
+    return txt || 'ninguna';
+  }
+
   var api = {
     normalize: normalize, core: core, stripAccents: stripAccents, dice: dice, levenshtein: levenshtein,
     similarity: similarity, parseMateria: parseMateria, inconsistencia: inconsistencia, anioDeModulo: anioDeModulo,
-    planKey: planKey, planSinRes: planSinRes, identifyPlan: identifyPlan, matchPlan: matchPlan, PLANES_SOPORTADOS: PLANES_SOPORTADOS, mappingKeys: mappingKeys, matchMaterias: matchMaterias
+    planKey: planKey, planSinRes: planSinRes, identifyPlan: identifyPlan, matchPlan: matchPlan, PLANES_SOPORTADOS: PLANES_SOPORTADOS, mappingKeys: mappingKeys, matchMaterias: matchMaterias,
+    readIngreso: readIngreso, readPlanificacion: readPlanificacion, moduloDeFila: moduloDeFila, esModuloPrimerSemestre: esModuloPrimerSemestre,
+    esFilaPreviaAlIngreso: esFilaPreviaAlIngreso, filasEquivalencia: filasEquivalencia, alcanceEquivalencias: alcanceEquivalencias
   };
   root.ABCX_MATCH = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

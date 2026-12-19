@@ -1,4 +1,4 @@
-# Formato JSON de exportación planfines → Sistema Provincial de Títulos (formato versión 1, extensión v3)
+# Formato JSON de exportación planfines → Sistema Provincial de Títulos (formato versión 1, extensión v5)
 
 > Documento para darle tal cual a la IA que desarrolla **planfines** (fines-standalone), para que implemente
 > el botón **"Exportar para ABC"** en la ficha del alumno.
@@ -23,6 +23,130 @@ Cualquier otro plan del ABC (DM 003, 014, 022, 02 DEJAyAM Ciencias Naturales, et
 **Recomendado: mandar siempre `plan.codigo_abc`.** Si no viene, la extensión identifica el plan por la orientación (nunca
 por el prefijo "BACHILLER (FINES 2)" solo, para no confundir 723 con 724) y no usa la parte de la resolución, así que
 valen el nombre largo o el corto. Si el JSON dice sólo "BACHILLER (FINES 2)" sin orientación, pide `codigo_abc` (723 o 724).
+
+## Planificación de ingreso → correspondencias (extensión v5)
+
+Desde la v5 planfines tiene en la ficha del alumno el campo **planificacion_ingreso**: la planificación en la que ingresó el alumno.
+Cada planificación tiene `modulo` (1 a 6 en DEJAyAM), `planificacion_siguiente` e `inicial`.
+Si la planificación de ingreso **no es la inicial**, las materias **anteriores** a esa planificación se cargan en el ABC como **correspondencias**.
+
+### Campo `planificacion_ingreso`
+
+| Campo | Dónde | Tipo | Obligatorio |
+|---|---|---|---|
+| `planificacion_ingreso` | `alumno.planificacion_ingreso` (también se acepta en la raíz) | objeto o `null` | no |
+
+```json
+"planificacion_ingreso": {
+  "id": "202502111247",
+  "nombre": "Ciencias Sociales - 2993/22 - 3 - 1",
+  "anio": 3,
+  "semestre": 1,
+  "modulo": 5,
+  "inicial": false
+}
+```
+
+| Subcampo | Tipo | Uso en la extensión |
+|---|---|---|
+| `id` | texto | Informativo. |
+| `nombre` | texto | Se muestra en el resumen del panel. |
+| `anio` | número 1..3 o `null` | Año de ingreso, si no viene `alumno.anio_ingreso`. |
+| `semestre` | número 1..2 o `null` | Cuatrimestre de ingreso, si no viene `alumno.semestre_ingreso`. |
+| `modulo` | número 1..6 o `null` | **DEJAyAM (4878):** las filas del ABC con módulo **menor** que este se completan como correspondencia. También sirve para deducir año y cuatrimestre (`anio = ceil(modulo/2)`, `semestre = modulo impar ? 1 : 2`). En FINES 2 (sin módulos en la tabla) se usa el año/cuatrimestre. |
+| `inicial` | booleano | `true` → planificación inicial: **no** se completa ninguna correspondencia. |
+
+Se aceptan números como texto (`"5"`). `inicial` también acepta `1` / `"true"`.
+
+### Orden de prioridad para decidir las filas anteriores
+1. `planificacion_ingreso.inicial === true` → ninguna correspondencia (aunque haya `anio_ingreso`).
+2. Si no, `planificacion_ingreso.modulo` válido (1..6) y tabla con módulos (DEJAyAM) → filas con `módulo de la fila < modulo`.
+   Ejemplos: módulo 5 → M1–M4; módulo 4 → M1–M3; módulo 2 → M1; módulo 1 → ninguna.
+3. Si no, año y cuatrimestre de ingreso: `alumno.anio_ingreso` / `alumno.semestre_ingreso` (compatibilidad v4) o, si faltan,
+   `planificacion_ingreso.anio` / `planificacion_ingreso.semestre` (regla por año/semestre de la tabla de abajo).
+4. Siempre: una fila asociada a una materia de `materias` **no** se toca como correspondencia (la nota real del JSON gana),
+   y las filas ya cargadas o bloqueadas en el ABC no se tocan.
+5. Si el usuario cambia Año ing / Sem ing en el panel, se usa la regla por año/semestre.
+
+Si `anio_ingreso` no coincide con el módulo de la planificación, el panel avisa y usa el módulo.
+
+### Cómo se completa cada correspondencia (valores por defecto v5)
+| Campo ABC | Valor por defecto v5 |
+|---|---|
+| Nota | *Textual* tildado + `APROBADO`, en **todas** las filas anteriores (se usa la fila de la materia en el ABC; no se saltea ninguna) |
+| Condición | `CORRESPONDENCIA` (se puede cambiar a `EQUIVALENCIA` en el panel) |
+| Mes / Año | **vacíos**, marcados en **amarillo** para completarlos a mano (o elegir un mes/año por defecto en el panel) |
+| Establecimiento | `DISP. N°21/22` (sin espacio después de °) |
+
+Las materias de la planificación de ingreso y posteriores se completan con las notas de `materias` como siempre
+(nota numérica, `REGULAR`, mes/año, `ESTE ESTABLECIMIENTO`).
+
+El objeto opcional `equivalencias` de la raíz sigue funcionando para cambiar estos valores desde el JSON:
+
+```json
+"equivalencias": {
+  "condicion": "CORRESPONDENCIA",
+  "calificacion": "APROBADO",
+  "mes": null,
+  "anio_aprobacion": null,
+  "establecimiento": "DISP. N°21/22"
+}
+```
+Si un JSON viejo trae explícitamente `"condicion": "EQUIVALENCIA"` u otro establecimiento, se respeta ese valor.
+
+### Compatibilidad: año y semestre de ingreso (v4)
+Siguen valiendo `alumno.anio_ingreso` (1, 2, 3 o `null`), `alumno.semestre_ingreso` (1, 2 o `null`; si falta se toma 1)
+y `alumno.origen_anio_ingreso` (informativo). También se aceptan en la raíz.
+
+### Qué filas se completan por año/semestre (cuando no hay módulo de planificación)
+Una fila se completa sólo si **no** está asociada a una materia de `materias`, y
+- la fila es de un año anterior (`fila.anio < anio_ingreso`), **o**
+- `semestre_ingreso = 2`, la fila es del mismo año de ingreso y es del primer cuatrimestre de ese año
+  (DEJAyAM: M1 en 1°, M3 en 2°, M5 en 3°).
+
+| anio_ingreso | semestre_ingreso | DEJAyAM (4878) | FINES 2 (723 / 724) |
+|---|---|---|---|
+| vacío / null | — | nada | nada |
+| 1 | 1 o vacío | nada | nada |
+| 1 | 2 | M1 | nada + aviso |
+| 2 | 1 o vacío | 1° año (M1–M2) | 1° año |
+| 2 | 2 | M1–M2 y M3 | 1° año + aviso |
+| 3 | 1 o vacío | 1° y 2° año (M1–M4, 42 materias) | 1° y 2° año |
+| 3 | 2 | M1–M4 y M5 | 1° y 2° año + aviso |
+
+En FINES 2 las materias no tienen módulo, así que con semestre 2 el panel avisa que el 1° cuatrimestre del año de ingreso
+no se puede distinguir; sólo se completan los años anteriores.
+
+### Materias del JSON con `APROBADO` textual y sin mes/año
+Si una materia de `materias` tiene `calificacion: "APROBADO"` (textual) y `mes: null` o `anio_aprobacion: null`,
+la extensión lo marca como **aviso** (amarillo), no como error. Al completar, usa el mes/año por defecto del bloque de correspondencias si está definido;
+si no, deja el campo vacío y en amarillo para completarlo a mano. Para notas numéricas, mes y año siguen siendo obligatorios.
+
+### Ejemplo (ingreso en 3° año, planificación módulo 5)
+```json
+{
+  "version": 5,
+  "alumno": {
+    "tipo_documento": "DNI", "dni": "19063769", "apellido": "ALZOLA", "nombre": "MANUELA", "sexo": "F",
+    "fecha_nacimiento": "1998-11-15", "nacionalidad": "ARGENTINA", "ciudad_nacimiento": "", "provincia_nacimiento": "BUENOS AIRES",
+    "anio_ingreso": 3,
+    "semestre_ingreso": 1,
+    "origen_anio_ingreso": "ficha",
+    "planificacion_ingreso": { "id": "202502111247", "nombre": "Ciencias Sociales - 2993/22 - 3 - 1", "anio": 3, "semestre": 1, "modulo": 5, "inicial": false }
+  },
+  "plan": { "nombre": "01 - DEJAyAM - BACHILLER EN CIENCIAS SOCIALES. RESOLUCIÓN Nº2993/22 - 3463/22", "codigo_abc": "4878" },
+  "equivalencias": { "condicion": "CORRESPONDENCIA", "calificacion": "APROBADO", "mes": null, "anio_aprobacion": null, "establecimiento": "DISP. N°21/22" },
+  "materias": [
+    { "id_planfines": "…", "anio": 3, "modulo": 5, "nombre": "M5 - MATEMÁTICA 5", "calificacion": 9, "condicion": "REGULAR", "mes": 7, "anio_aprobacion": 2024 }
+  ]
+}
+```
+Ver `ejemplo_dejayam_ingreso_3.json` (20 materias de 3° año; M1–M4 quedan como correspondencias).
+
+**Instrucción para exportar:** incluir `alumno.planificacion_ingreso` con la planificación elegida en la ficha
+(`id`, `nombre`, `anio`, `semestre`, `modulo`, `inicial`), o `null` si no está elegida. Se pueden seguir mandando
+`alumno.anio_ingreso` y `alumno.semestre_ingreso`. No hace falta generar las materias anteriores en `materias`: la extensión las deduce.
+En `materias` mandar sólo notas reales de la planificación de ingreso y posteriores (si igual viene una nota real anterior, esa gana).
 
 ## Estructura
 ```json
@@ -231,4 +355,5 @@ Si falta el año y el nombre se repite en más de un año, no se asocia sola (qu
 - `ejemplo_fines2_gestion_nombres_distintos.json`: los mismos con nombres "de planfines" (Lengua y Lit., Economia Aplicada I/II,
   Problemática Social Contemporánea con tilde, Org. y Adm. de Empresas…), una Lengua sin año (ambigua),
   Economía Aplicada I puesta en 2° (no se asocia sola a la II) y sin la materia Derecho.
+- `ejemplo_dejayam_ingreso_3.json`: plan 4878, alumno que ingresó en 3° año (1° cuatrimestre); sólo trae las 20 materias de 3° año.
 - `ejemplo.json` / `ejemplo_nombres_distintos.json`: plan FINES 2 Ciencias Sociales (723).

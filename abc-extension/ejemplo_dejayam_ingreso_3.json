@@ -1,0 +1,238 @@
+{
+  "version": 5,
+  "alumno": {
+    "tipo_documento": "DNI",
+    "dni": "19063769",
+    "apellido": "ALZOLA",
+    "nombre": "MANUELA",
+    "sexo": "F",
+    "fecha_nacimiento": "1998-11-15",
+    "nacionalidad": "ARGENTINA",
+    "ciudad_nacimiento": "",
+    "provincia_nacimiento": "BUENOS AIRES",
+    "anio_ingreso": 3,
+    "semestre_ingreso": 1,
+    "origen_anio_ingreso": "ficha",
+    "planificacion_ingreso": {
+      "id": "202502111247",
+      "nombre": "Ciencias Sociales - 2993/22 - 3 - 1",
+      "anio": 3,
+      "semestre": 1,
+      "modulo": 5,
+      "inicial": false
+    }
+  },
+  "plan": {
+    "nombre": "01 - DEJAyAM - BACHILLER EN CIENCIAS SOCIALES. RESOLUCIÓN Nº2993/22 - 3463/22",
+    "codigo_abc": "4878"
+  },
+  "equivalencias": {
+    "condicion": "CORRESPONDENCIA",
+    "calificacion": "APROBADO",
+    "mes": null,
+    "anio_aprobacion": null,
+    "establecimiento": "DISP. N°21/22"
+  },
+  "materias": [
+    {
+      "id_planfines": "dj-501",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - PROBLEMÁTICA SOCIAL ARGENTINA 1",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-502",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - PRÁCTICAS DEL LENGUAJE 5",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-503",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - QUÍMICA Y TECNOLOGÍAS",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-504",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - MATEMÁTICA 5",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-505",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - LENGUA ADICIONAL 5",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-506",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 5",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-507",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - EDUCACIÓN FÍSICA 5",
+      "calificacion": 6.5,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-508",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - EDUCACIÓN ARTÍSTICA 5",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-509",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - FILOSOFÍA 1",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-510",
+      "anio": 3,
+      "modulo": 5,
+      "nombre": "M5 - COMUNICACIÓN Y CULTURA 1",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-611",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - PROBLEMÁTICA SOCIAL ARGENTINA 2",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-612",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - PRÁCTICAS DEL LENGUAJE 6",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-613",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - QUÍMICA Y SOCIEDAD",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-614",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - MATEMÁTICA 6",
+      "calificacion": 10,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-615",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - LENGUA ADICIONAL 6",
+      "calificacion": 7.5,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-616",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - TECNOLOGÍA Y PRÁCTICAS DIGITALES 6",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-617",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - EDUCACIÓN FÍSICA 6",
+      "calificacion": 6,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-618",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - EDUCACIÓN ARTÍSTICA 6",
+      "calificacion": 9,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-619",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - FILOSOFÍA 2",
+      "calificacion": 7,
+      "condicion": "REGULAR",
+      "mes": 12,
+      "anio_aprobacion": 2024
+    },
+    {
+      "id_planfines": "dj-620",
+      "anio": 3,
+      "modulo": 6,
+      "nombre": "M6 - COMUNICACIÓN Y CULTURA 2",
+      "calificacion": 8,
+      "condicion": "REGULAR",
+      "mes": 7,
+      "anio_aprobacion": 2024
+    }
+  ]
+}

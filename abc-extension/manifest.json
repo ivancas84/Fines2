@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Cargador de Títulos ABC ⇄ planfines v3",
+  "name": "Cargador de Títulos ABC ⇄ planfines v5",
   "short_name": "ABC planfines",
-  "version": "3.0.0",
+  "version": "5.0.0",
   "description": "Ayuda a completar, alumno por alumno, los datos y notas del Sistema Provincial de Títulos (ABC) a partir de un JSON exportado por planfines. Nunca guarda ni envía: eso lo hace el usuario.",
   "permissions": ["storage", "clipboardRead"],
   "host_permissions": ["https://misaplicaciones5.abc.gob.ar/SistemaProvincialTitulos/*"],

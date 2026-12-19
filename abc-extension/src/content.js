@@ -75,6 +75,9 @@
   var S = {
     data: null, parseError: null,
     rows: [], groups: [], assign: [], matchInfo: [],
+    // v4: equivalencias por año/semestre de ingreso (valores del panel)
+    eq: { anio: '', sem: '1', auto: false, cond: 'CORRESPONDENCIA', mes: '', ano: '', est: 'DISP. N°21/22', manual: false },
+    eqRows: {},
     saved: {}, screen: { abm: null, notas: null },
     overwrite: false, jqEvents: false
   };
@@ -172,6 +175,86 @@
     return M.anioDeModulo(mod);
   }
 
+
+  /* ------------------------------------------------ v4: equivalencias por ingreso */
+  function tieneIngreso(d) { var i = M.readIngreso(d || {}); return !!i.anio; }
+
+  /** año/semestre efectivos: lo elegido en el panel; si el panel está en "JSON", lo del JSON */
+  function ingresoEfectivo() {
+    var j = M.readIngreso(S.data || {});
+    // si el usuario cambia año/sem en el panel, se usa la regla por año/semestre (no el módulo de la planificación)
+    if (S.eq.manual) return { anio: S.eq.anio ? +S.eq.anio : null, semestre: +S.eq.sem || 1, origen: 'panel', json: j, modulo: null, inicial: false };
+    return { anio: j.anio, semestre: j.semestre, origen: j.origen, json: j, modulo: j.modulo, inicial: j.inicial };
+  }
+  /** valores por defecto para equivalencias: panel si tiene valor, si no JSON equivalencias.*, si no el valor por defecto */
+  function eqDefaults() {
+    var e = (S.data && S.data.equivalencias) || {};
+    var pick = function (panelV, jsonV, def) { return !isBlank(panelV) ? String(panelV).trim() : (!isBlank(jsonV) ? String(jsonV).trim() : def); };
+    return {
+      cond: S.eq.cond || pick('', e.condicion, 'CORRESPONDENCIA'),
+      calif: isBlank(e.calificacion) ? 'APROBADO' : String(e.calificacion).trim().toUpperCase(),
+      mes: pick(S.eq.mes, e.mes, ''),
+      ano: pick(S.eq.ano, e.anio_aprobacion, ''),
+      est: S.eq.est === null ? '' : String(S.eq.est).trim()
+    };
+  }
+  function ingresoInfo(d, err, warn) {
+    var j = M.readIngreso(d);
+    if (j.invalidoAnio) err('Año de ingreso inválido: "' + esc(j.rawAnio) + '" (debe ser 1, 2, 3 o vacío).');
+    if (j.invalidoSem) err('Semestre de ingreso inválido: "' + esc(j.rawSem) + '" (debe ser 1, 2 o vacío).');
+    if (j.planInvalida) err('"planificacion_ingreso" debe ser un objeto.');
+    if (j.plan) {
+      if (j.plan.invalidoModulo) err('planificacion_ingreso.modulo inválido: "' + esc(j.plan.rawModulo) + '" (debe ser de 1 a 6).');
+      if (j.plan.invalidoAnio) warn('planificacion_ingreso.anio inválido.');
+      if (j.plan.invalidoSem) warn('planificacion_ingreso.semestre inválido.');
+      if (!j.plan.inicial && !j.plan.modulo && !j.plan.anio && !j.anio) warn('planificacion_ingreso no es inicial pero no trae módulo ni año: no se pueden deducir las correspondencias.');
+      var al0 = d.alumno || {};
+      if (!j.plan.inicial && j.plan.modulo && !isBlank(al0.anio_ingreso) && +al0.anio_ingreso !== Math.ceil(j.plan.modulo / 2)) warn('anio_ingreso (' + esc(al0.anio_ingreso) + ') no coincide con el módulo de la planificación (M' + j.plan.modulo + '). Se usa el módulo.');
+    }
+    var e = d.equivalencias;
+    if (e !== undefined && e !== null && (typeof e !== 'object' || Array.isArray(e))) err('"equivalencias" debe ser un objeto.');
+    else if (e) {
+      if (!isBlank(e.mes) && !(+e.mes >= 1 && +e.mes <= 12)) err('equivalencias.mes inválido: "' + esc(e.mes) + '".');
+      if (!isBlank(e.anio_aprobacion) && !/^\d{4}$/.test(String(e.anio_aprobacion))) err('equivalencias.anio_aprobacion inválido: "' + esc(e.anio_aprobacion) + '".');
+      if (!isBlank(e.establecimiento) && String(e.establecimiento).trim().length > CFG.maxEstablecimiento) err('equivalencias.establecimiento "' + esc(e.establecimiento) + '" tiene más de ' + CFG.maxEstablecimiento + ' caracteres.');
+      if (!isBlank(e.condicion) && ['EQUIVALENCIA', 'CORRESPONDENCIA'].indexOf(M.normalize(e.condicion).toUpperCase()) < 0) warn('equivalencias.condicion "' + esc(e.condicion) + '": se esperaba EQUIVALENCIA o CORRESPONDENCIA.');
+    }
+  }
+  /** al cambiar el JSON: tomar año/sem del JSON y valores de equivalencias del JSON, salvo lo que el usuario cambió en el panel */
+  function syncEqFromJson(force) {
+    var j = M.readIngreso(S.data || {});
+    if (!S.eq.manual || force) { S.eq.anio = j.anio ? String(j.anio) : ''; S.eq.sem = String(j.semestre || 1); S.eq.manual = false; }
+    var e = (S.data && S.data.equivalencias) || {};
+    if (!S.eq.userCond || force) S.eq.cond = !isBlank(e.condicion) && M.normalize(e.condicion) === 'equivalencia' ? 'EQUIVALENCIA' : 'CORRESPONDENCIA';
+    if (!S.eq.userEst || force) S.eq.est = e.establecimiento !== undefined && e.establecimiento !== null ? String(e.establecimiento).trim() : 'DISP. N°21/22';
+    if (!S.eq.userMes || force) S.eq.mes = isBlank(e.mes) ? '' : String(e.mes);
+    if (!S.eq.userAno || force) S.eq.ano = isBlank(e.anio_aprobacion) ? '' : String(e.anio_aprobacion);
+    var ing = ingresoEfectivo();
+    if (!S.eq.userAuto || force) S.eq.auto = autoPorDefecto(ing);
+  }
+  /** ids de filas que se completarán como equivalencia automática */
+  function autoPorDefecto(ing) {
+    if (!ing || ing.inicial) return false;
+    if (ing.modulo) return ing.modulo > 1;
+    return !!(ing.anio && (ing.anio > 1 || ing.semestre === 2));
+  }
+  function equivalenciaIds() {
+    S.eqRows = {};
+    if (!S.data || !S.rows.length || !S.eq.auto) return S.eqRows;
+    var ing = ingresoEfectivo();
+    if (ing.inicial || (!ing.anio && !ing.modulo)) return S.eqRows;
+    var matched = {}, bloqueadas = {};
+    S.assign.forEach(function (r) { if (r && r !== '__skip') matched[r] = 1; });
+    // no tocar filas que son la sugerencia de una materia del JSON que quedó sin asociar
+    S.data.materias.forEach(function (m, i) {
+      var info = S.matchInfo[i] || {};
+      if (!S.assign[i] && info.suggestion) bloqueadas[info.suggestion] = 1;
+    });
+    var r = M.filasEquivalencia(S.rows, matched, ing);
+    r.ids.forEach(function (id) { if (!bloqueadas[id]) S.eqRows[id] = 1; });
+    return S.eqRows;
+  }
+
   /* -------------------------------------------------------------- validation */
   function parseJson(text) {
     S.data = null; S.parseError = null;
@@ -187,7 +270,7 @@
     function warn(m) { a.push({ nivel: 'aviso', msg: m }); }
     if (S.parseError) { err(S.parseError); return a; }
     var d = S.data;
-    if (d.version !== 1 && d.version !== 2 && d.version !== 3) warn('El campo "version" no es 1 (vino: ' + esc(d.version) + ').');
+    if ([1, 2, 3, 4, 5].indexOf(d.version) < 0) warn('El campo "version" no es 1 (vino: ' + esc(d.version) + ').');
     var al = d.alumno || {};
     if (!d.alumno) err('Falta el bloque "alumno".');
     var req = { dni: 'DNI', apellido: 'Apellido', nombre: 'Nombre', sexo: 'Sexo', fecha_nacimiento: 'Fecha de nacimiento', nacionalidad: 'Nacionalidad', provincia_nacimiento: 'Provincia de nacimiento' };
@@ -216,8 +299,10 @@
       }
     }
 
+    ingresoInfo(d, err, warn);
+
     var mats = d.materias || [];
-    if (!mats.length) err('No hay materias en el JSON.');
+    if (!mats.length && !tieneIngreso(d)) err('No hay materias en el JSON.');
     var seen = {};
     mats.forEach(function (m, i) {
       var an = anioDe(m);
@@ -232,9 +317,10 @@
       else if (g.tipo === 'num' && (g.n < CFG.notaMin || g.n > CFG.notaMax)) err(lab + ': calificación ' + esc(m.calificacion) + ' fuera de rango (' + CFG.notaMin + ' a ' + CFG.notaMax + ').');
       else if (g.tipo === 'texto' && CFG.textualesConocidos.indexOf(g.t) < 0) warn(lab + ': calificación textual desconocida "' + esc(g.t) + '" (se esperaba APROBADO). Se cargará igual como textual.');
       if (!isBlank(m.establecimiento) && String(m.establecimiento).trim().length > CFG.maxEstablecimiento) err(lab + ': establecimiento "' + esc(m.establecimiento) + '" tiene más de ' + CFG.maxEstablecimiento + ' caracteres.');
-      if (isBlank(m.mes)) err(lab + ': falta el mes de aprobación.');
+      var textualEq = g.tipo === 'texto';   // v4: APROBADO textual sin mes/año -> aviso
+      if (isBlank(m.mes)) { if (textualEq) warn(lab + ': sin mes de aprobación (textual).' + (eqDefaults().mes ? ' Se usará el mes de equivalencias (' + eqDefaults().mes + ').' : ' Completalo a mano o elegí un mes en "Equivalencias".')); else err(lab + ': falta el mes de aprobación.'); }
       else if (!(+m.mes >= 1 && +m.mes <= 12)) err(lab + ': mes inválido "' + esc(m.mes) + '".');
-      if (isBlank(m.anio_aprobacion)) err(lab + ': falta el año de aprobación.');
+      if (isBlank(m.anio_aprobacion)) { if (textualEq) warn(lab + ': sin año de aprobación (textual).' + (eqDefaults().ano ? ' Se usará el año de equivalencias (' + eqDefaults().ano + ').' : ' Completalo a mano o elegí un año en "Equivalencias".')); else err(lab + ': falta el año de aprobación.'); }
       else if (!/^\d{4}$/.test(String(m.anio_aprobacion)) || +m.anio_aprobacion < 1990 || +m.anio_aprobacion > new Date().getFullYear()) err(lab + ': año de aprobación inválido "' + esc(m.anio_aprobacion) + '".');
       var key = (an || '?') + '|' + (m.modulo || '') + '|' + M.normalize(m.nombre);
       if (seen[key]) warn(lab + ': está repetida en el JSON.');
@@ -259,9 +345,15 @@
     });
     var usados = {};
     S.assign.forEach(function (r) { if (r && r !== '__skip') usados[r] = 1; });
+    var eqIds = equivalenciaIds();
     S.rows.forEach(function (r) {
-      if (!usados[r.id] && !r.yaCargada) a.push({ nivel: 'error', msg: 'El ABC tiene "' + esc(r.nombre) + '" (' + r.anio + '° año) y no hay nota en el JSON.' });
+      if (usados[r.id]) return;
+      if (eqIds[r.id]) { a.push({ nivel: r.yaCargada ? 'aviso' : 'ok', msg: 'Correspondencia/equivalencia por ingreso: "' + esc(r.nombre) + '" (' + r.anio + '° año)' + (r.yaCargada ? ' — ya tiene ' + esc(r.valorActual) + ' (no se toca)' : ' — se completará como ' + S.eq.cond) }); return; }
+      if (!r.yaCargada) a.push({ nivel: 'error', msg: 'El ABC tiene "' + esc(r.nombre) + '" (' + r.anio + '° año) y no hay nota en el JSON.' });
     });
+    var ing = ingresoEfectivo();
+    if ((ing.anio || ing.modulo) && !ing.inicial && !S.eq.auto) a.push({ nivel: 'aviso', msg: 'Hay ingreso (' + (ing.modulo ? 'M' + ing.modulo : ing.anio + '°') + ') pero "Completar correspondencias" está destildado: no se completarán equivalencias automáticas.' });
+    if (ing.anio && S.eq.auto && S.rows.length && M.filasEquivalencia(S.rows, {}, ing).avisoFinesSemestre) a.push({ nivel: 'aviso', msg: 'Semestre de ingreso 2: en FINES 2 las materias no tienen módulo, así que el 1° cuatrimestre del ' + ing.anio + '° año no se puede distinguir. Se completan como equivalencia sólo los años anteriores; el 1° cuatrimestre del ' + ing.anio + '° año, si corresponde, completalo a mano.' });
     var h = readHeader();
     if (h && S.data.alumno) {
       var ja = M.normalize(S.data.alumno.apellido), jn = M.normalize(S.data.alumno.nombre);
@@ -359,6 +451,7 @@
       var bloq = (nota && (nota.disabled || nota.readOnly)) || (chk && chk.disabled) || (tx && (tx.disabled || tx.readOnly));
       rows.push({
         id: id, anio: anio, grupo: groupText, nombre: nombre, tr: tr,
+        modulo: M.moduloDeFila(nombre),
         yaCargada: !!(bloq && !isBlank(actual)),
         valorActual: actual
       });
@@ -562,6 +655,8 @@
     S.matchInfo = M.matchMaterias(S.data.materias, S.rows, S.saved, pk, CFG.umbral);
     S.assign = S.matchInfo.map(function (r) { return r.source === 'no-cargar' ? '__skip' : (r.rowId || ''); });
     renderMapping();
+    syncEqControls();
+    renderResumen();
     renderAlerts(validateJson().concat(validateAgainstScreen()));
     if (!quiet) log('Tabla leída: ' + S.rows.length + ' materias del ABC en ' + S.groups.length + ' años. Revisá las asociaciones.', 'ok');
     return true;
@@ -612,15 +707,23 @@
       if (notaOmitida) { tot.omit++; log('"' + row.nombre + '" (' + row.anio + '°): omitida — ' + skipped.join('; ') + '.', 'aviso'); return; }
       if (problems.length) { tot.mal++; log('"' + row.nombre + '" (' + row.anio + '°): ' + problems.join('; ') + '. No se completó el resto de la fila.', 'error'); return; }
       // selects
-      [['condicion', function (o) { return M.normalize(o.text) === M.normalize(m.condicion || 'REGULAR'); }, 'condición "' + (m.condicion || 'REGULAR') + '"'],
-       ['mes', function (o) { return mesOk(o, +m.mes); }, 'mes ' + m.mes],
-       ['ano', function (o) { return M.normalize(o.text) === String(m.anio_aprobacion); }, 'año ' + m.anio_aprobacion]].forEach(function (x) {
+      var defs = eqDefaults();
+      var mesEf = !isBlank(m.mes) ? +m.mes : (g.tipo === 'texto' && defs.mes ? +defs.mes : null);
+      var anoEf = !isBlank(m.anio_aprobacion) ? String(m.anio_aprobacion) : (g.tipo === 'texto' && defs.ano ? defs.ano : null);
+      var pendientes = [];
+      [['condicion', function (o) { return M.normalize(o.text) === M.normalize(m.condicion || 'REGULAR'); }, 'condición "' + (m.condicion || 'REGULAR') + '"', m.condicion || 'REGULAR'],
+       ['mes', function (o) { return mesOk(o, mesEf); }, 'mes ' + mesEf, mesEf],
+       ['ano', function (o) { return M.normalize(o.text) === String(anoEf); }, 'año ' + anoEf, anoEf]].forEach(function (x) {
         var e = el(x[0]);
         if (!e) { problems.push('no hay campo ' + x[0]); return; }
         if (e.disabled) { mark(e, 'omit'); skipped.push(x[0] + ' bloqueado'); return; }
+        if ((x[0] === 'mes' || x[0] === 'ano') && (x[3] === null || x[3] === undefined)) {   // textual sin mes/año y sin valor por defecto
+          mark(e, 'omit'); pendientes.push(x[0] === 'mes' ? 'mes' : 'año'); return;
+        }
         if (e.tagName === 'SELECT') { var t = setSelect(e, x[1]); if (t) mark(e, 'ok'); else { mark(e, 'mal'); problems.push('no encontré ' + x[2]); } }
-        else { setInput(e, x[0] === 'mes' ? String(m.mes) : x[0] === 'ano' ? String(m.anio_aprobacion) : String(m.condicion || 'REGULAR').toUpperCase()); mark(e, 'ok'); }
+        else { setInput(e, x[0] === 'mes' ? String(mesEf) : x[0] === 'ano' ? String(anoEf) : String(m.condicion || 'REGULAR').toUpperCase()); mark(e, 'ok'); }
       });
+      if (pendientes.length) { tot.pend = (tot.pend || 0) + 1; log('"' + row.nombre + '" (' + row.anio + '°): falta ' + pendientes.join(' y ') + ' — completalo a mano (marcado en amarillo).', 'aviso'); }
       var est = el('establecimiento'), estVal = String(isBlank(m.establecimiento) ? 'ESTE ESTABLECIMIENTO' : m.establecimiento).trim().toUpperCase();
       if (est) {
         if (est.disabled || est.readOnly) { mark(est, 'omit'); }
@@ -633,9 +736,65 @@
       if (problems.length) { tot.mal++; log('"' + row.nombre + '" (' + row.anio + '°): ' + problems.join('; ') + '.', 'error'); }
       else tot.ok++;
     });
+    var eqTot = completarEquivalencias();
     saveMappings(true);
-    log('Notas: ' + tot.ok + ' completadas, ' + tot.omit + ' omitidas, ' + tot.mal + ' con problemas. NO se guardó nada: revisá la tabla y presioná Guardar vos.', tot.mal ? 'error' : 'ok');
+    log('Notas del JSON: ' + tot.ok + ' completadas, ' + tot.omit + ' omitidas, ' + tot.mal + ' con problemas' + (tot.pend ? ', ' + tot.pend + ' con mes/año pendiente (amarillo)' : '') +
+      '. ' + etiquetaCorrespondencias() + ' automáticas: ' + eqTot.ok + ' completadas, ' + eqTot.omit + ' omitidas, ' + eqTot.mal + ' con problemas' + (eqTot.pend ? ', ' + eqTot.pend + ' con mes/año pendiente (amarillo)' : '') +
+      '. NO se guardó nada: revisá la tabla y presioná Guardar vos.', (tot.mal || eqTot.mal) ? 'error' : 'ok');
     renderAlerts(validateJson().concat(validateAgainstScreen()));
+  }
+
+
+  /** v4: completa como equivalencia las filas anteriores al año/semestre de ingreso que no tienen nota en el JSON */
+  function completarEquivalencias() {
+    var P = CFG.rowPrefixes, tot = { ok: 0, omit: 0, mal: 0, pend: 0 };
+    var ids = equivalenciaIds();
+    var d = eqDefaults();
+    var g = gradeInfo(d.calif);
+    Object.keys(ids).forEach(function (rid) {
+      var row = rowById(rid); if (!row) return;
+      function el(p) { return byId(P[p] + rid, row.tr) || byId(P[p] + rid); }
+      var nota = el('nota'), chk = el('checkTextual'), tx = el('textual');
+      var problems = [], skipped = [], pendientes = [];
+      var cur = chk && chk.checked ? (tx ? tx.value : '') : (nota ? nota.value : '');
+      var nuevo = g.tipo === 'num' ? g.n.toFixed(2) : g.t;
+      var target = g.tipo === 'num' ? nota : tx;
+      if (!target) { problems.push('no hay campo de nota'); }
+      else if ((chk && chk.disabled) || target.disabled || target.readOnly) { tot.omit++; log('Correspondencia "' + row.nombre + '" (' + row.anio + '°): omitida — fila bloqueada' + (cur ? ' (' + cur + ')' : '') + '.', 'aviso'); return; }
+      else if (!isBlank(cur) && !S.overwrite && M.normalize(cur) !== M.normalize(nuevo)) { tot.omit++; mark(chk && chk.checked ? tx : nota, 'omit'); log('Correspondencia "' + row.nombre + '" (' + row.anio + '°): omitida — ya tenía ' + cur + ' (no se sobrescribe).', 'aviso'); return; }
+      else if (g.tipo === 'num') {
+        if (chk && chk.checked) { chk.click(); if (chk.checked) { chk.checked = false; fire(chk, ['input', 'change']); } }
+        setInput(nota, nuevo); mark(nota, 'ok');
+      } else {
+        if (chk && !chk.checked) { chk.click(); if (!chk.checked) { chk.checked = true; fire(chk, ['input', 'change']); } }
+        if (chk && !chk.checked) problems.push('no se pudo tildar "Textual"');
+        setInput(tx, g.t); mark(tx, 'ok');
+      }
+      [['condicion', d.cond], ['mes', d.mes], ['ano', d.ano]].forEach(function (x) {
+        var e = el(x[0]);
+        if (!e) { problems.push('no hay campo ' + x[0]); return; }
+        if (e.disabled) { mark(e, 'omit'); return; }
+        if ((x[0] === 'mes' || x[0] === 'ano') && isBlank(x[1])) { mark(e, 'omit'); pendientes.push(x[0] === 'mes' ? 'mes' : 'año'); return; }
+        if (e.tagName !== 'SELECT') { setInput(e, String(x[1])); mark(e, 'ok'); return; }
+        var t = x[0] === 'mes' ? setSelect(e, function (o) { return mesOk(o, +x[1]); })
+          : x[0] === 'ano' ? setSelect(e, function (o) { return M.normalize(o.text) === String(x[1]); })
+          : setSelect(e, function (o) { return M.normalize(o.text) === M.normalize(x[1]); });
+        if (t) mark(e, 'ok'); else { mark(e, 'mal'); problems.push('no encontré ' + x[0] + ' "' + x[1] + '"'); }
+      });
+      var est = el('establecimiento');
+      if (est && !est.disabled && !est.readOnly) {
+        if (isBlank(d.est)) { /* vacío: no se pisa el valor del ABC */ }
+        else if (d.est.length > CFG.maxEstablecimiento) { mark(est, 'mal'); problems.push('establecimiento de equivalencias "' + d.est + '" supera ' + CFG.maxEstablecimiento + ' caracteres'); }
+        else if (est.tagName === 'SELECT') { if (setSelect(est, optTextIs(d.est))) mark(est, 'ok'); else { mark(est, 'mal'); problems.push('no encontré establecimiento "' + d.est + '"'); } }
+        else { if (M.normalize(est.value) !== M.normalize(d.est)) setInput(est, d.est.toUpperCase()); mark(est, 'ok'); }
+      } else if (est) mark(est, 'omit');
+      if (problems.length) { tot.mal++; log('Correspondencia "' + row.nombre + '" (' + row.anio + '°): ' + problems.join('; ') + '.', 'error'); }
+      else {
+        tot.ok++;
+        if (pendientes.length) { tot.pend++; log('Correspondencia "' + row.nombre + '" (' + row.anio + '°): falta ' + pendientes.join(' y ') + ' — completalo a mano (amarillo).', 'aviso'); }
+      }
+    });
+    return tot;
   }
 
   // re-lee la tabla (por si la página se recargó) conservando las elecciones del usuario
@@ -714,6 +873,13 @@
     'td select{width:100%;font-size:11px}',
     '.sug{font-size:10px;color:#7a5a00}', 'button.usar{font-size:10px;padding:1px 4px;cursor:pointer}',
     'tr.s-ok td{background:#efffea}', 'tr.s-dud td{background:#fff6d5}', 'tr.s-no td{background:#ffe5e5}', 'tr.s-skip td{background:#eee;color:#777}',
+    'details#eqbox{border:1px solid #cfe3a0;border-radius:4px;padding:3px 6px;margin:4px 0;background:#f8fdef}',
+    'details#eqbox summary{cursor:pointer;color:#4a7000}',
+    '.eqgrid{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;margin-top:3px}',
+    '.eqgrid label{display:flex;align-items:center;gap:3px}',
+    '.eqgrid input[type=text]{width:60px;font-size:11px}', '.eqgrid #eq-est{width:120px}',
+    '.eqgrid button{font-size:11px;cursor:pointer}',
+    'tr.s-eq td{background:#e8f1ff}',
     '#abcx-log{max-height:130px;overflow:auto;font-family:monospace;font-size:11px;background:#fafafa;border:1px solid #ddd;padding:3px}',
     '.abcx-log-error{color:#b00000}', '.abcx-log-aviso{color:#8a6500}', '.abcx-log-ok{color:#1b6b1b}',
     'label{user-select:none}'
@@ -730,7 +896,7 @@
       UI.host = host; UI.root = root;
       root.innerHTML = '<style>' + CSS_TEXT + '</style>' +
         '<div id="p">' +
-        '<div class="hd"><b>📋 ABC ⇄ planfines v3</b><span id="scr-mini"></span>' +
+        '<div class="hd"><b>📋 ABC ⇄ planfines v5</b><span id="scr-mini"></span>' +
         '<button id="b-side" title="Mover al otro lado">⇆</button><button id="b-col" title="Minimizar / expandir">—</button></div>' +
         '<div class="body">' +
         '<div class="warn">⚠ Esta extensión sólo COMPLETA campos. Nunca presiona Guardar, NUEVA NOTA, Enviar ni Anular. Revisá todo y guardá vos.</div>' +
@@ -744,6 +910,17 @@
         '<fieldset id="fs-notas"><legend>3. Notas</legend>' +
         '<div class="row"><button id="b-ana">Analizar tabla y asociar</button><button id="b-fill">Completar notas</button></div>' +
         '<div class="row"><label><input type="checkbox" id="c-over"> Sobrescribir notas que ya tienen valor</label></div>' +
+        '<details id="eqbox" open><summary><b>Correspondencias / equivalencias por ingreso</b> <span id="eq-sum"></span></summary>' +
+        '<div class="eqgrid">' +
+        '<label>Año ing <select id="eq-anio"><option value="">Ninguno</option><option value="1">1</option><option value="2">2</option><option value="3">3</option></select></label>' +
+        '<label>Sem ing <select id="eq-sem"><option value="1">1</option><option value="2">2</option></select></label>' +
+        '<label><input type="checkbox" id="eq-auto"> Completar correspondencias</label>' +
+        '<label>Condición <select id="eq-cond"><option>CORRESPONDENCIA</option><option>EQUIVALENCIA</option></select></label>' +
+        '<label>Mes <select id="eq-mes"><option value="">— dejar vacío —</option></select></label>' +
+        '<label>Año <input type="text" id="eq-ano" maxlength="4" placeholder="vacío"></label>' +
+        '<label>Establecimiento <input type="text" id="eq-est" maxlength="20"></label>' +
+        '<button id="eq-reset" class="sec" type="button" title="Volver a los valores del JSON">↺ JSON</button>' +
+        '</div><div id="eq-info" class="sug"></div></details>' +
         '<div id="map"></div>' +
         '<div class="row"><button id="b-save" class="sec">Guardar asociaciones</button><button id="b-exp" class="sec">Exportar asociaciones</button><button id="b-imp" class="sec">Importar asociaciones</button><button id="b-del" class="sec">Borrar asociaciones</button><input type="file" id="f-imp" accept=".json,application/json" style="display:none"></div>' +
         '</fieldset>' +
@@ -759,7 +936,7 @@
           .catch(function () { log('No pude leer el portapapeles (permiso denegado). Hacé clic en el cuadro y Ctrl+V.', 'aviso'); });
       });
       on('#b-val', actValidar);
-      on('#b-clear', function () { UI.$('#abcx-json').value = ''; S.data = null; S.assign = []; S.matchInfo = []; store.remove(K_JSON); UI.$('#alerts').innerHTML = ''; UI.$('#resumen').innerHTML = ''; renderMapping(); log('JSON borrado.', 'info'); });
+      on('#b-clear', function () { UI.$('#abcx-json').value = ''; S.data = null; S.assign = []; S.matchInfo = []; S.eq.manual = false; S.eq.userAuto = false; syncEqFromJson(true); syncEqControls(); store.remove(K_JSON); UI.$('#alerts').innerHTML = ''; UI.$('#resumen').innerHTML = ''; renderMapping(); log('JSON borrado.', 'info'); });
       on('#b-doc', actDocumento);
       on('#b-bus', actBuscar);
       on('#b-alu', actAlumno);
@@ -796,19 +973,66 @@
         renderAlerts(validateJson().concat(validateAgainstScreen()));
       });
     },
+    bindEq: function () {
+      var mesSel = UI.$('#eq-mes');
+      MESES.forEach(function (m, i) { var o = document.createElement('option'); o.value = String(i + 1); o.textContent = m.charAt(0).toUpperCase() + m.slice(1); mesSel.appendChild(o); });
+      var refresh = function () {
+        syncEqControls(); renderResumen(); renderMapping();
+        if (S.data) renderAlerts(validateJson().concat(validateAgainstScreen()));
+      };
+      UI.$('#eq-anio').addEventListener('change', function (e) { S.eq.anio = e.target.value; S.eq.manual = true; S.eq.userAuto = false; syncEqFromJsonKeepManual(); refresh(); });
+      UI.$('#eq-sem').addEventListener('change', function (e) { S.eq.sem = e.target.value; S.eq.manual = true; S.eq.userAuto = false; syncEqFromJsonKeepManual(); refresh(); });
+      UI.$('#eq-auto').addEventListener('change', function (e) { S.eq.auto = e.target.checked; S.eq.userAuto = true; refresh(); });
+      UI.$('#eq-cond').addEventListener('change', function (e) { S.eq.cond = e.target.value; S.eq.userCond = true; refresh(); });
+      UI.$('#eq-mes').addEventListener('change', function (e) { S.eq.mes = e.target.value; S.eq.userMes = true; refresh(); });
+      UI.$('#eq-ano').addEventListener('input', function (e) { S.eq.ano = e.target.value.trim(); S.eq.userAno = true; refresh(); });
+      UI.$('#eq-est').addEventListener('input', function (e) { S.eq.est = e.target.value; S.eq.userEst = true; refresh(); });
+      UI.$('#eq-reset').addEventListener('click', function () {
+        S.eq.userCond = S.eq.userEst = S.eq.userMes = S.eq.userAno = S.eq.userAuto = false;
+        syncEqFromJson(true); refresh(); log('Equivalencias: valores del JSON restaurados.', 'info');
+      });
+    },
     saveUi: function () { store.set(K_UI, { col: UI.$('#p').classList.contains('col'), left: UI.$('#p').classList.contains('left'), jq: S.jqEvents }); }
   };
+
+  /** si el usuario cambió año/sem en el panel, sólo recalcular la casilla automática si no la tocó */
+  function syncEqFromJsonKeepManual() {
+    var ing = ingresoEfectivo();
+    if (!S.eq.userAuto) S.eq.auto = autoPorDefecto(ing);
+  }
+  function syncEqControls() {
+    if (!UI.$('#eq-anio')) return;
+    UI.$('#eq-anio').value = S.eq.anio || '';
+    UI.$('#eq-sem').value = S.eq.sem || '1';
+    UI.$('#eq-auto').checked = !!S.eq.auto;
+    UI.$('#eq-cond').value = S.eq.cond;
+    UI.$('#eq-mes').value = S.eq.mes || '';
+    if (document.activeElement !== UI.$('#eq-ano') && UI.root.activeElement !== UI.$('#eq-ano')) UI.$('#eq-ano').value = S.eq.ano || '';
+    if (UI.root.activeElement !== UI.$('#eq-est')) UI.$('#eq-est').value = S.eq.est === null ? '' : S.eq.est;
+    var ing = ingresoEfectivo();
+    var ids = equivalenciaIds();
+    var n = Object.keys(ids).length;
+    var conMod = S.rows.some(function (r) { return r.modulo; });
+    UI.$('#eq-sum').textContent = ing.inicial && !S.eq.manual ? '— ingreso inicial (sin correspondencias)' : (ing.anio || ing.modulo) ? '— ingreso ' + (ing.anio || '?') + '° año, ' + ing.semestre + '° cuat.' + (ing.modulo ? ' (M' + ing.modulo + ')' : '') + (S.eq.auto ? ' → ' + M.alcanceEquivalencias(ing, conMod) + (S.rows.length ? ' (' + n + ' materias)' : '') : ' → desactivado') : '— sin ingreso informado';
+    var info = [];
+    var j = ing.json || {};
+    info.push('JSON: ' + (j.plan ? 'planificación ' + esc(j.plan.nombre || j.plan.id || '') + (j.plan.modulo ? ', M' + j.plan.modulo : '') + (j.plan.inicial ? ', inicial' : '') + ' · ' : '') + (j.inicial ? 'inicial' : j.anio ? 'año ' + j.anio + ', semestre ' + j.semestre + (j.semestreDado || j.plan ? '' : ' (por defecto)') : 'sin ingreso informado') + (j.origen ? ' · origen: ' + esc(j.origen) : '') + (S.eq.manual ? ' · <b>modificado en el panel</b>' : ''));
+    UI.$('#eq-info').innerHTML = info.join('');
+  }
 
   function onJsonChanged() {
     var v = UI.$('#abcx-json').value;
     store.set(K_JSON, v);
     parseJson(v);
+    if (S.data) { S.eq.manual = false; syncEqFromJson(false); }
+    syncEqControls();
     renderResumen();
     if (S.data && findNotas()) actAnalizar(true);
   }
 
   function actValidar() {
     parseJson(UI.$('#abcx-json').value);
+    syncEqControls();
     renderResumen();
     if (S.data && findNotas()) actAnalizar(true);
     var alerts = validateJson().concat(validateAgainstScreen());
@@ -823,7 +1047,22 @@
     var a = S.data.alumno || {}, p = S.data.plan || {};
     el.innerHTML = '<div style="margin:4px 0"><b>' + esc((a.apellido || '¿?') + ', ' + (a.nombre || '¿?')) + '</b> — DNI ' + esc(a.dni || '¿?') +
       ' — ' + esc(a.sexo || '¿?') + ' — nac. ' + esc(fmtFecha(a.fecha_nacimiento) || a.fecha_nacimiento || '¿?') + ' — ' + esc(a.ciudad_nacimiento || '¿?') + ', ' + esc(a.provincia_nacimiento || '¿?') + ' (' + esc(a.nacionalidad || '¿?') + ')<br>' +
-      'Plan: ' + esc(p.nombre || '') + (p.codigo_abc ? ' [cód. ' + esc(p.codigo_abc) + ']' : '') + ' — ' + (S.data.materias || []).length + ' materias</div>';
+      'Plan: ' + esc(p.nombre || '') + (p.codigo_abc ? ' [cód. ' + esc(p.codigo_abc) + ']' : '') + ' — ' + (S.data.materias || []).length + ' materias<br>' +
+      textoIngreso() + '</div>';
+  }
+
+  function etiquetaCorrespondencias() { return S.eq.cond === 'EQUIVALENCIA' ? 'Equivalencias' : 'Correspondencias'; }
+  function textoIngreso() {
+    var ing = ingresoEfectivo(), j = ing.json || {};
+    var pl = j.plan;
+    var plTxt = pl && !S.eq.manual ? ' · planificación: ' + esc(pl.nombre || pl.id || '') : '';
+    if (ing.inicial && !S.eq.manual) return '<span id="ingreso-txt"><b>Ingreso: inicial (sin correspondencias)</b>' + plTxt + '</span>';
+    if (!ing.anio && !ing.modulo) return '<span id="ingreso-txt">Ingreso: no informado' + (S.eq.manual ? ' (Ninguno, elegido en el panel)' : '') + ' — sin correspondencias automáticas</span>';
+    var conMod = S.rows.some(function (r) { return r.modulo; });
+    var n = Object.keys(equivalenciaIds()).length;
+    return '<span id="ingreso-txt"><b>Ingreso: ' + (ing.anio || '?') + '° año, ' + ing.semestre + '° cuat.' + (ing.modulo ? ' (M' + ing.modulo + ')' : '') + '</b>' +
+      (j.origen && !S.eq.manual && !pl ? ' (origen: ' + esc(j.origen) + ')' : '') + plTxt + (S.eq.manual ? ' (elegido en el panel)' : '') +
+      ' → ' + etiquetaCorrespondencias() + ': ' + (S.eq.auto ? esc(M.alcanceEquivalencias(ing, conMod)) + (S.rows.length ? ' (' + n + ' materias)' : '') : 'desactivadas') + '</span>';
   }
 
   function renderAlerts(list) {
@@ -861,7 +1100,11 @@
     h += '</table>';
     var usados = {}; S.assign.forEach(function (r) { usados[r] = 1; });
     var sin = S.rows.filter(function (r) { return !usados[r.id]; });
-    if (sin.length) h += '<div class="al" style="margin-top:4px">' + sin.map(function (r) { return '<div class="' + (r.yaCargada ? 'aviso' : 'error') + '">ABC sin nota en el JSON: ' + esc(r.nombre) + ' (' + r.anio + '° año)' + (r.yaCargada ? ' — ya tiene ' + esc(r.valorActual) : '') + '</div>'; }).join('') + '</div>';
+    var eqIds = equivalenciaIds();
+    if (sin.length) h += '<div class="al" style="margin-top:4px">' + sin.map(function (r) {
+      if (eqIds[r.id]) return '<div class="' + (r.yaCargada ? 'aviso' : 'ok') + '" style="' + (r.yaCargada ? '' : 'background:#e8f1ff;color:#1a3f8b') + '">⇄ ' + (S.eq.cond === 'EQUIVALENCIA' ? 'Equivalencia' : 'Correspondencia') + ' por ingreso: ' + esc(r.nombre) + ' (' + r.anio + '° año)' + (r.yaCargada ? ' — ya tiene ' + esc(r.valorActual) + ' (no se toca)' : '') + '</div>';
+      return '<div class="' + (r.yaCargada ? 'aviso' : 'error') + '">ABC sin nota en el JSON: ' + esc(r.nombre) + ' (' + r.anio + '° año)' + (r.yaCargada ? ' — ya tiene ' + esc(r.valorActual) : '') + '</div>';
+    }).join('') + '</div>';
     h += '<div style="font-size:10px;color:#666;margin-top:2px">💾 guardada · ✋ elegida a mano · # por código · número = % de parecido (amarillo = revisar)</div>';
     box.innerHTML = h;
   }
@@ -896,6 +1139,10 @@
       if (ui.col) UI.$('#p').classList.add('col');
       if (ui.left) UI.$('#p').classList.add('left');
       if (ui.jq) { S.jqEvents = true; UI.$('#c-jq').checked = true; }
+      syncEqFromJson(true);
+      UI.bindEq();
+      syncEqControls();
+      renderResumen();
       updateScreen();
     });
     var pending = null;

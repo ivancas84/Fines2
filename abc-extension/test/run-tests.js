@@ -13,6 +13,7 @@ const DJEXP = JSON.parse(fs.readFileSync(path.join(__dirname, 'esperado_dejayam.
 const FG = fs.readFileSync(path.join(ROOT, 'ejemplo_fines2_gestion.json'), 'utf8');
 const FG2 = fs.readFileSync(path.join(ROOT, 'ejemplo_fines2_gestion_nombres_distintos.json'), 'utf8');
 const FGEXP = JSON.parse(fs.readFileSync(path.join(__dirname, 'esperado_fines2_gestion.json'), 'utf8'));
+const ING3 = fs.readFileSync(path.join(ROOT, 'ejemplo_dejayam_ingreso_3.json'), 'utf8');
 let pass = 0, fail = 0;
 function ok(cond, msg) { if (cond) { pass++; console.log('  ✔ ' + msg); } else { fail++; console.log('  ✖ ' + msg); } }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -419,6 +420,291 @@ async function clearMaps(page) {
   ok(await val(page, 'nuevoDecimal26762') !== '' && await val(page, 'nuevoDecimal26733') !== '', 'abreviaturas Planif./Adm. de Personal se completan');
   ok(await P(page, () => !document.getElementById('nuevoDecimal26753').value && !document.getElementById('nuevoTextual26753').value), 'DERECHO no se toca (falta en el JSON)');
   ok(await P(page, () => window.__clicks.every(c => c === 'buscarAlumno') && window.__submits === 0), 'tampoco en Gestión se pulsó Guardar / NUEVA NOTA / Enviar / Anular');
+
+
+  console.log('== 14. v4: año/semestre de ingreso -> equivalencias (unidad)');
+  const djR = []; { let x = 1; ['1', '2', '3'].forEach(a => abc.DJ[a].forEach(n => djR.push({ id: String(x++), anio: +a, nombre: n }))); }
+  const f2R = []; { let x = 1; ['A1', 'A2', 'A3'].forEach((k, i) => abc[k].forEach(n => f2R.push({ id: String(x++), anio: i + 1, nombre: n }))); }
+  const gR = []; ['1', '2', '3'].forEach(a => abc.G[a].forEach(x => gR.push({ id: String(x.id), anio: +a, nombre: x.nombre })));
+  const eqN = (rows, al, matched) => M.filasEquivalencia(rows, matched || {}, M.readIngreso({ alumno: al }));
+  ok(eqN(djR, { anio_ingreso: 3, semestre_ingreso: 1 }).ids.length === 42, 'DEJAyAM ingreso 3/1: 42 filas (M1–M4)');
+  ok(eqN(djR, { anio_ingreso: 3, semestre_ingreso: 1 }).ids.every(id => /^M[1-4]/.test(djR.find(r => r.id === id).nombre)), 'DEJAyAM ingreso 3/1: sólo M1–M4');
+  ok(eqN(djR, { anio_ingreso: 2, semestre_ingreso: 1 }).ids.length === 20, 'DEJAyAM ingreso 2/1: 20 filas (1° año)');
+  const m22 = eqN(djR, { anio_ingreso: 2, semestre_ingreso: 2 }).ids.map(id => djR.find(r => r.id === id).nombre);
+  ok(m22.length === 31 && m22.filter(n => n.startsWith('M3')).length === 11 && !m22.some(n => n.startsWith('M4')), 'DEJAyAM ingreso 2/2: M1, M2 y M3 (31), no M4');
+  ok(eqN(djR, { anio_ingreso: 1, semestre_ingreso: 1 }).ids.length === 0 && eqN(djR, { anio_ingreso: null }).ids.length === 0 && eqN(djR, {}).ids.length === 0, 'ingreso 1/1, null o ausente: sin equivalencias');
+  ok(eqN(djR, { anio_ingreso: 1, semestre_ingreso: 2 }).ids.length === 10, 'DEJAyAM ingreso 1/2: M1 (10)');
+  ok(eqN(djR, { anio_ingreso: '3' }).ids.length === 42 && M.readIngreso({ alumno: { anio_ingreso: '3' } }).semestre === 1, 'anio_ingreso "3" (texto); semestre omitido -> 1');
+  ok(M.readIngreso({ anio_ingreso: 2, semestre_ingreso: 2 }).anio === 2 && M.readIngreso({ anio_ingreso: 2 }).semestre === 2 - 1, 'anio_ingreso en la raíz también se lee');
+  ok(eqN(f2R, { anio_ingreso: 2, semestre_ingreso: 1 }).ids.length === 10 && eqN(gR, { anio_ingreso: 2, semestre_ingreso: 1 }).ids.length === 10, 'FINES 2 (723 y 724) ingreso 2/1: 1° año (10)');
+  const f22 = eqN(f2R, { anio_ingreso: 2, semestre_ingreso: 2 });
+  ok(f22.ids.length === 10 && f22.avisoFinesSemestre, 'FINES 2 ingreso 2/2: sólo años anteriores + aviso de semestre');
+  const mOne = {}; mOne[djR[0].id] = 1;
+  ok(eqN(djR, { anio_ingreso: 3, semestre_ingreso: 1 }, mOne).ids.length === 41, 'una fila asociada a una nota del JSON no es equivalencia');
+  ok(M.readIngreso({ alumno: { anio_ingreso: 5 } }).invalidoAnio && M.readIngreso({ alumno: { anio_ingreso: 2, semestre_ingreso: 3 } }).invalidoSem, 'valores inválidos detectados');
+
+  console.log('== 15. v4: DEJAyAM ingreso 3/1 en el mock (ejemplo_dejayam_ingreso_3.json)');
+  const $q = (sel) => P(page, s => { const e = document.getElementById('abcx-host').shadowRoot.querySelector(s); return e.type === 'checkbox' ? e.checked : e.value; }, sel);
+  const setCtl = async (sel, v, ev) => { await P(page, (s, v, ev) => { const e = document.getElementById('abcx-host').shadowRoot.querySelector(s); if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event(ev || 'change', { bubbles: true })); }, sel, v, ev); await sleep(250); };
+  const resetEq = async () => { await P(page, () => document.getElementById('abcx-host').shadowRoot.querySelector('#eq-reset').click()); await sleep(200); };
+  const reloadTable = async (link) => { await page.click('#m-notas'); await sleep(400); await page.click(link); await sleep(900); };
+  await clearMaps(page);
+  await setJson(page, ING3);
+  await reloadTable('#m-notas-dj');
+  let ing = await P(page, () => ({ rows: window.__abcx.S.rows.map(r => ({ id: r.id, anio: r.anio, nombre: r.nombre, ya: r.yaCargada })), eq: window.__abcx.S.eq }));
+  ok(await $q('#eq-anio') === '3' && await $q('#eq-sem') === '1' && await $q('#eq-auto') === true, 'panel: Año ing 3, Sem ing 1, "Completar equivalencias" tildado');
+  const resumen = await P(page, () => document.getElementById('abcx-host').shadowRoot.querySelector('#ingreso-txt').textContent);
+  ok(/Ingreso: 3° año, 1° cuat\./.test(resumen) && /planificación: Ciencias Sociales - 2993\/22 - 3 - 1/.test(resumen) && /\(M5\)/.test(resumen) && /M1–M4 \(42 materias\)/.test(resumen), 'resumen: "' + resumen + '"');
+  al = await alerts(page);
+  ok(!al.some(a => /error/.test(a) && /no hay nota en el JSON/.test(a)), 'las filas de equivalencia no se marcan como "sin nota en el JSON"');
+  ok(al.filter(a => /por ingreso/.test(a)).length === 42, '42 avisos/ok de equivalencia en el panel');
+  await btn(page, '#b-fill'); await sleep(500);
+  const rowId = (n) => ing.rows.find(r => r.nombre === n).id;
+  const prev = ing.rows.filter(r => /^M[1-4]/.test(r.nombre) && !r.ya);
+  let eqBad = [];
+  for (const r of prev) {
+    const got = [await P(page, id => document.getElementById('checkTextual' + id).checked, r.id), await val(page, 'nuevoTextual' + r.id), await val(page, 'inputCondicion' + r.id), await val(page, 'inputMes' + r.id), await val(page, 'inputAno' + r.id), await val(page, 'inputEstablecimiento' + r.id)];
+    const exp = [true, 'APROBADO', 'CORRESPONDENCIA', '--', '--', 'DISP. N°21/22'];
+    if (got.join('|') !== exp.join('|')) eqBad.push(r.nombre + ': ' + got.join('|'));
+  }
+  ok(prev.length === 39 && eqBad.length === 0, '39 filas M1–M4 vacías -> Textual APROBADO, CORRESPONDENCIA, DISP. N°21/22, mes/año vacíos' + (eqBad.length ? ' — ' + eqBad.slice(0, 3).join('; ') : ''));
+  ok(await P(page, id => { const c = getComputedStyle(document.getElementById('inputMes' + id)).backgroundColor; return c; }, rowId('M2 - MATEMÁTICA 2')) === 'rgb(255, 243, 176)', 'mes vacío de equivalencia marcado en amarillo');
+  const pre3 = ing.rows.filter(r => r.ya);
+  ok(pre3.length === 3 && (await Promise.all(pre3.map(r => val(page, 'nuevoTextual' + r.id)))).every(v => v === 'APROBADO'), '3 filas ya cargadas no se tocan');
+  const m5 = ing.rows.filter(r => /^M[56]/.test(r.nombre));
+  let g3bad = [];
+  for (const r of m5) { const v = await val(page, 'nuevoDecimal' + r.id); if (!/^\d+\.\d\d$/.test(v) || await val(page, 'inputCondicion' + r.id) !== 'REGULAR') g3bad.push(r.nombre); }
+  ok(m5.length === 20 && g3bad.length === 0, '20 materias de 3° año completadas con las notas del JSON (REGULAR)');
+  let lgEq = await logs(page);
+  ok(lgEq.some(l => /Notas del JSON: 20 completadas/.test(l) && /Correspondencias automáticas: 39 completadas, 3 omitidas/.test(l)), 'registro: "' + (lgEq.find(l => /^.*Notas del JSON/.test(l)) || '').replace(/^\S+\s+/, '') + '"');
+  ok(await P(page, () => window.__clicks.every(c => c === 'buscarAlumno') && window.__submits === 0), 'NUNCA se pulsó Guardar / NUEVA NOTA / Enviar / Anular');
+  await page.screenshot({ path: path.join(ROOT, 'test', 'captura_equivalencias.png') });
+
+  console.log('== 16. v4: nota del JSON gana sobre equivalencia; CORRESPONDENCIA; mes/año por defecto');
+  await clearMaps(page); await reloadTable('#m-notas-dj');
+  const withPrev = JSON.parse(ING3);
+  withPrev.materias.push({ id_planfines: 'prev-1', anio: 1, modulo: 2, nombre: 'M2 - MATEMÁTICA 2', calificacion: 8, condicion: 'REGULAR', mes: 12, anio_aprobacion: 2023 });
+  await setJson(page, JSON.stringify(withPrev));
+  await setCtl('#eq-cond', 'CORRESPONDENCIA');
+  await setCtl('#eq-mes', '12');
+  await setCtl('#eq-ano', '2022', 'input');
+  await btn(page, '#b-fill'); await sleep(500);
+  const idM2 = rowId('M2 - MATEMÁTICA 2');
+  ok(await val(page, 'nuevoDecimal' + idM2) === '8.00' && await val(page, 'inputCondicion' + idM2) === 'REGULAR' && !(await P(page, id => document.getElementById('checkTextual' + id).checked, idM2)), 'M2 - MATEMÁTICA 2 con nota en el JSON: se carga la nota real (8.00), no la equivalencia');
+  const idM1 = rowId('M1 - SOCIOLOGÍA 1');
+  ok(await val(page, 'inputCondicion' + idM1) === 'CORRESPONDENCIA' && await val(page, 'inputMes' + idM1) === 'DIC.' && await val(page, 'inputAno' + idM1) === '2022', 'condición CORRESPONDENCIA elegida en el panel; mes DIC. y año 2022 por defecto');
+
+  await resetEq();
+  console.log('== 17. v4: DEJAyAM ingreso 2/2 (M1, M2, M3) y control manual sin JSON de ingreso');
+  await clearMaps(page); await reloadTable('#m-notas-dj');
+  const djFull = JSON.parse(DJ); djFull.alumno.anio_ingreso = 2; djFull.alumno.semestre_ingreso = 2;
+  djFull.materias = djFull.materias.filter(m => m.modulo >= 4);
+  await setJson(page, JSON.stringify(djFull));
+  await btn(page, '#b-fill'); await sleep(500);
+  const eqDone = async () => { const out = []; for (const r of ing.rows) { if (await P(page, id => document.getElementById('checkTextual' + id).checked && !document.getElementById('checkTextual' + id).disabled, r.id) && ['EQUIVALENCIA', 'CORRESPONDENCIA'].includes(await val(page, 'inputCondicion' + r.id))) out.push(r.nombre); } return out; };
+  let done = await eqDone();
+  ok(done.length === 28 && done.some(n => n.startsWith('M3')) && !done.some(n => n.startsWith('M4')), 'ingreso 2/2: ' + done.length + ' equivalencias nuevas (M1, M2, M3; 3 de M1 ya estaban cargadas), ninguna de M4');
+  // compatibilidad: JSON v3 sin anio_ingreso
+  await clearMaps(page); await reloadTable('#m-notas-dj');
+  await setJson(page, DJ);
+  ok(await $q('#eq-anio') === '' && await $q('#eq-auto') === false, 'JSON v3 sin anio_ingreso: panel en "Ninguno", equivalencias desactivadas');
+  await btn(page, '#b-fill'); await sleep(500);
+  lg = await logs(page);
+  let lgV3 = await logs(page);
+  ok(lgV3.some(l => /(?:Correspondencias|Equivalencias) automáticas: 0 completadas, 0 omitidas/.test(l)), 'JSON v3 sin anio_ingreso: ninguna equivalencia automática (igual que v3)');
+  // selección manual en el panel
+  await setCtl('#eq-anio', '3');
+  ok(await $q('#eq-auto') === true, 'elegir Año ing 3 a mano tilda "Completar equivalencias"');
+  await btn(page, '#b-fill'); await sleep(500);
+  done = await eqDone();
+  ok(done.length === 0 || done.every(n => /^M[1-4]/.test(n)), 'manual Año ing 3: no pisa filas que ya tenían nota');
+  await clearMaps(page); await reloadTable('#m-notas-dj');
+  const dj3only = JSON.parse(DJ); dj3only.materias = dj3only.materias.filter(m => m.modulo >= 5);
+  await setJson(page, JSON.stringify(dj3only));
+  await setCtl('#eq-anio', '3');
+  await btn(page, '#b-fill'); await sleep(500);
+  done = await eqDone();
+  ok(done.length === 39 && done.every(n => /^M[1-4]/.test(n)), 'manual Año ing 3 sin anio_ingreso en el JSON: 39 equivalencias M1–M4');
+  await setCtl('#eq-auto', false);
+  await clearMaps(page); await reloadTable('#m-notas-dj');
+
+  await resetEq();
+  console.log('== 18. v4: FINES 2 (723 y 724) ingreso 2/1 y 2/2; APROBADO textual sin mes/año');
+  for (const [plan, link] of [['723', '#m-notas'], ['724', '#m-notas-g']]) {
+    const base = JSON.parse(plan === '723' ? EJ : FG);
+    base.alumno.anio_ingreso = 2; base.alumno.semestre_ingreso = 1;
+    base.materias = base.materias.filter(m => m.anio >= 2);
+    await clearMaps(page); await setJson(page, JSON.stringify(base)); await reloadTable(link);
+    const rowsF = await P(page, () => window.__abcx.S.rows.map(r => ({ id: r.id, anio: r.anio, ya: r.yaCargada })));
+    await btn(page, '#b-fill'); await sleep(500);
+    let y1 = 0, other = 0;
+    for (const r of rowsF) {
+      const isEq = await P(page, id => document.getElementById('checkTextual' + id).checked && !document.getElementById('checkTextual' + id).disabled, r.id) && ['EQUIVALENCIA', 'CORRESPONDENCIA'].includes(await val(page, 'inputCondicion' + r.id));
+      if (isEq && r.anio === 1) y1++; else if (isEq) other++;
+    }
+    const y1empty = rowsF.filter(r => r.anio === 1 && !r.ya).length;
+    ok(y1 === y1empty && other === 0, 'plan ' + plan + ' ingreso 2/1: ' + y1 + ' equivalencias en 1° año, ninguna en 2°/3°');
+  }
+  await clearMaps(page);
+  const f22j = JSON.parse(EJ); f22j.alumno.anio_ingreso = 2; f22j.alumno.semestre_ingreso = 2; f22j.materias = f22j.materias.filter(m => m.anio >= 2);
+  await setJson(page, JSON.stringify(f22j)); await reloadTable('#m-notas'); await btn(page, '#b-val');
+  al = await alerts(page);
+  ok(al.some(a => /aviso/.test(a) && /FINES 2 las materias no tienen módulo/.test(a)), 'FINES 2 ingreso 2/2: aviso de que el 1° cuatrimestre no se distingue');
+
+  await clearMaps(page);
+  const alm = JSON.parse(DJ);
+  alm.materias = alm.materias.map(m => m.modulo <= 2 ? Object.assign({}, m, { calificacion: 'APROBADO', condicion: 'EQUIVALENCIA', mes: null, anio_aprobacion: null }) : m);
+  await setJson(page, JSON.stringify(alm)); await reloadTable('#m-notas-dj'); await btn(page, '#b-val');
+  al = await alerts(page);
+  ok(!al.some(a => /error/.test(a) && /mes de aprobación|año de aprobación/.test(a)) && al.some(a => /aviso/.test(a) && /sin mes de aprobación \(textual\)/.test(a)), 'APROBADO textual con mes/año null: aviso amarillo, no error');
+  await btn(page, '#b-fill'); await sleep(500);
+  const idSoc = rowId('M1 - SOCIOLOGÍA 1');
+  ok(await val(page, 'nuevoTextual' + idSoc) === 'APROBADO' && await val(page, 'inputCondicion' + idSoc) === 'EQUIVALENCIA', 'APROBADO textual cargado');
+  ok(await P(page, id => getComputedStyle(document.getElementById('inputMes' + id)).backgroundColor, idSoc) === 'rgb(255, 243, 176)' || await P(page, id => document.getElementById('inputMes' + id).style.backgroundColor, idSoc) === 'rgb(255, 243, 176)', 'mes faltante marcado en amarillo para revisión');
+  const bad = JSON.parse(DJ); bad.alumno.anio_ingreso = 7;
+  await setJson(page, JSON.stringify(bad)); await btn(page, '#b-val'); al = await alerts(page);
+  ok(al.some(a => /error/.test(a) && /Año de ingreso inválido/.test(a)), 'anio_ingreso 7: error');
+  ok(await P(page, () => window.__clicks.every(c => c === 'buscarAlumno') && window.__submits === 0), 'en todas las pruebas v4 nunca se pulsó Guardar / NUEVA NOTA / Enviar / Anular');
+
+  console.log('== 19. v5: planificacion_ingreso (unidad)');
+  {
+    const mods = (d, rows = djR) => { const ing = M.readIngreso(d); const r = M.filasEquivalencia(rows, {}, ing); return { n: r.ids.length, alc: M.alcanceEquivalencias(ing, r.conModulos), mods: [...new Set(r.ids.map(id => M.moduloDeFila(rows.find(x => x.id === id).nombre)))].sort(), ing }; };
+    let x = mods({ alumno: { planificacion_ingreso: { id: '1', nombre: 'CS 3-1', anio: 3, semestre: 1, modulo: 5, inicial: false } } });
+    ok(x.n === 42 && x.mods.join() === '1,2,3,4' && x.alc === 'M1–M4' && x.ing.anio === 3 && x.ing.semestre === 1, 'planificacion modulo 5 -> M1–M4 (42), año/sem derivados 3/1');
+    x = mods({ alumno: { planificacion_ingreso: { modulo: 4 } } });
+    ok(x.n === 31 && x.mods.join() === '1,2,3' && x.alc === 'M1–M3' && x.ing.anio === 2 && x.ing.semestre === 2, 'planificacion modulo 4 -> M1–M3 (31), derivados 2/2');
+    x = mods({ alumno: { planificacion_ingreso: { modulo: 1, inicial: true } } });
+    ok(x.n === 0 && x.ing.inicial, 'planificacion inicial -> 0 correspondencias');
+    x = mods({ alumno: { planificacion_ingreso: { modulo: 3, inicial: true }, anio_ingreso: 2 } });
+    ok(x.n === 0, 'inicial true gana aunque haya anio_ingreso');
+    x = mods({ alumno: { planificacion_ingreso: { modulo: 1 } } });
+    ok(x.n === 0, 'planificacion modulo 1 -> ninguna');
+    x = mods({ alumno: { planificacion_ingreso: { modulo: 2 } } });
+    ok(x.n === 10 && x.mods.join() === '1', 'planificacion modulo 2 -> M1 (10)');
+    x = mods({ alumno: { planificacion_ingreso: { modulo: '6' } } });
+    ok(x.n === 52 && x.mods.join() === '1,2,3,4,5', 'planificacion modulo "6" (texto) -> M1–M5 (52)');
+    x = mods({ planificacion_ingreso: { modulo: 5 } });
+    ok(x.n === 42, 'planificacion_ingreso en la raíz también se lee');
+    x = mods({ alumno: { planificacion_ingreso: { anio: 2, semestre: 2 } } });
+    ok(x.n === 31 && x.mods.join() === '1,2,3', 'planificacion sin módulo, año 2 sem 2 -> M1–M3 (regla por año/semestre)');
+    x = mods({ alumno: { anio_ingreso: 3, semestre_ingreso: 1 } });
+    ok(x.n === 42, 'compatibilidad v4: anio_ingreso 3 -> 42');
+    x = mods({ alumno: {} });
+    ok(x.n === 0, 'compatibilidad v3: sin ingreso -> 0');
+    x = mods({ alumno: { planificacion_ingreso: { modulo: 5 } } }, f2R);
+    ok(x.n === 20 && x.ing.anio === 3, 'FINES 2 con módulo 5 (sin prefijos M) -> años anteriores (20), 3° año');
+    ok(M.readIngreso({ alumno: { planificacion_ingreso: { modulo: 9 } } }).plan.invalidoModulo, 'módulo 9 marcado inválido');
+    ok(M.readIngreso({ alumno: { planificacion_ingreso: 'x' } }).planInvalida, 'planificacion_ingreso no objeto detectada');
+  }
+
+  console.log('== 20. v5: DEJAyAM con planificacion_ingreso en el mock');
+  {
+    const djBase = JSON.parse(DJ); delete djBase.equivalencias;
+    djBase.materias = djBase.materias.filter(m => m.modulo >= 5);
+    const mk = (pl, extra) => { const j = JSON.parse(JSON.stringify(djBase)); delete j.alumno.anio_ingreso; delete j.alumno.semestre_ingreso; j.version = 5; if (pl) j.alumno.planificacion_ingreso = pl; Object.assign(j, extra || {}); return JSON.stringify(j); };
+    const rowsAll = async () => P(page, () => window.__abcx.S.rows.map(r => ({ id: r.id, anio: r.anio, nombre: r.nombre, ya: r.yaCargada })));
+    const corrRows = async (rows) => { const out = []; for (const r of rows) { const c = await P(page, id => document.getElementById('checkTextual' + id).checked && !document.getElementById('checkTextual' + id).disabled, r.id); const cond = await val(page, 'inputCondicion' + r.id); if (c && (cond === 'CORRESPONDENCIA' || cond === 'EQUIVALENCIA')) out.push(Object.assign({}, r, { cond })); } return out; };
+    const modsOf = rs => [...new Set(rs.map(r => +r.nombre[1]))].sort().join();
+    const ingresoTxt = async () => P(page, () => document.getElementById('abcx-host').shadowRoot.querySelector('#ingreso-txt').textContent);
+
+    // módulo 5, sin objeto equivalencias -> nuevos valores por defecto
+    await clearMaps(page); await setJson(page, mk({ id: '202502111247', nombre: 'Ciencias Sociales - 2993/22 - 3 - 1', anio: 3, semestre: 1, modulo: 5, inicial: false }));
+    await reloadTable('#m-notas-dj');
+    let rows = await rowsAll();
+    ok(await $q('#eq-anio') === '3' && await $q('#eq-sem') === '1' && await $q('#eq-auto') === true, 'v5 módulo 5: panel Año ing 3, Sem ing 1, completar tildado');
+    ok(await $q('#eq-cond') === 'CORRESPONDENCIA' && await $q('#eq-est') === 'DISP. N°21/22' && await $q('#eq-mes') === '' && await $q('#eq-ano') === '', 'v5: valores por defecto CORRESPONDENCIA, DISP. N°21/22, mes/año vacíos');
+    let t = await ingresoTxt();
+    ok(/Ingreso: 3° año, 1° cuat\. \(M5\)/.test(t) && /Correspondencias: M1–M4 \(42 materias\)/.test(t), 'v5 resumen: "' + t + '"');
+    await btn(page, '#b-fill'); await sleep(500);
+    let cr = await corrRows(rows);
+    const vacias = rows.filter(r => !r.ya);
+    ok(cr.length === 39 && modsOf(cr) === '1,2,3,4' && cr.every(r => r.cond === 'CORRESPONDENCIA'), 'v5 módulo 5: ' + cr.length + ' filas M1–M4 como CORRESPONDENCIA (39 vacías + 3 ya cargadas sin tocar)');
+    let bad = [];
+    for (const r of cr) {
+      const got = [await P(page, id => document.getElementById('checkTextual' + id).checked, r.id), await val(page, 'nuevoTextual' + r.id), await val(page, 'inputMes' + r.id), await val(page, 'inputAno' + r.id), await val(page, 'inputEstablecimiento' + r.id)];
+      if (got.join('|') !== ['true', 'APROBADO', '--', '--', 'DISP. N°21/22'].join('|')) bad.push(r.nombre + ': ' + got.join('|'));
+    }
+    const noTextual = [];
+    for (const r of rows.filter(r => /^M[1-4]/.test(r.nombre) && !r.ya)) if (!(await P(page, id => document.getElementById('checkTextual' + id).checked, r.id))) noTextual.push(r.nombre);
+    ok(bad.length === 0 && noTextual.length === 0, 'v5: TODAS las filas anteriores con Textual tildado + APROBADO, DISP. N°21/22, mes/año vacíos' + (bad.length ? ' — ' + bad.slice(0, 3).join('; ') : '') + (noTextual.length ? ' — sin textual: ' + noTextual.join(', ') : ''));
+    ok(await P(page, id => getComputedStyle(document.getElementById('inputMes' + id)).backgroundColor, cr[0].id) === 'rgb(255, 243, 176)', 'v5: mes vacío marcado en amarillo');
+    const m56 = rows.filter(r => /^M[56]/.test(r.nombre));
+    let g5 = 0; for (const r of m56) if (/^\d+\.\d\d$/.test(await val(page, 'nuevoDecimal' + r.id)) && await val(page, 'inputCondicion' + r.id) === 'REGULAR' && await val(page, 'inputEstablecimiento' + r.id) === 'ESTE ESTABLECIMIENTO') g5++;
+    ok(m56.length === 20 && g5 === 20, 'v5: materias de la planificación de ingreso y posteriores con notas del JSON (REGULAR, ESTE ESTABLECIMIENTO)');
+
+    // módulo 4
+    await clearMaps(page); await reloadTable('#m-notas-dj');
+    const dj4 = JSON.parse(mk({ modulo: 4 })); dj4.materias = JSON.parse(DJ).materias.filter(m => m.modulo >= 4);
+    await setJson(page, JSON.stringify(dj4)); await sleep(300);
+    rows = await rowsAll();
+    await btn(page, '#b-fill'); await sleep(500);
+    cr = await corrRows(rows);
+    ok(cr.length > 0 && modsOf(cr) === '1,2,3', 'v5 módulo 4: correspondencias sólo en M1–M3 (' + cr.length + ' filas nuevas; módulos ' + modsOf(cr) + ')');
+    const m4rows = rows.filter(r => /^M4/.test(r.nombre));
+    let m4corr = 0; for (const r of m4rows) if ((await corrRows([r])).length) m4corr++;
+    ok(m4corr === 0, 'v5 módulo 4: ninguna fila de M4 como correspondencia');
+
+    // módulo 1
+    await clearMaps(page); await reloadTable('#m-notas-dj');
+    await setJson(page, mk({ modulo: 1, inicial: false }));
+    rows = await rowsAll();
+    ok(await $q('#eq-auto') === false, 'v5 módulo 1: completar correspondencias destildado');
+    await btn(page, '#b-fill'); await sleep(500);
+    ok((await corrRows(rows)).length === 0, 'v5 módulo 1: ninguna correspondencia');
+
+    // inicial
+    await clearMaps(page); await reloadTable('#m-notas-dj');
+    await setJson(page, mk({ nombre: 'Ciencias Sociales - 2993/22 - 1 - 1', anio: 1, semestre: 1, modulo: 1, inicial: true }));
+    rows = await rowsAll();
+    t = await ingresoTxt();
+    ok(/Ingreso: inicial \(sin correspondencias\)/.test(t), 'v5 inicial: resumen "' + t + '"');
+    ok(await $q('#eq-auto') === false, 'v5 inicial: completar correspondencias destildado');
+    await btn(page, '#b-fill'); await sleep(500);
+    ok((await corrRows(rows)).length === 0, 'v5 inicial: ninguna correspondencia');
+
+    // nota del JSON en un módulo anterior gana
+    await clearMaps(page); await reloadTable('#m-notas-dj');
+    const djPrev = JSON.parse(mk({ modulo: 5 }));
+    const m2 = Object.assign({}, JSON.parse(DJ).materias.find(m => m.modulo === 2), { calificacion: 8, condicion: 'REGULAR', mes: 7, anio_aprobacion: 2025, establecimiento: 'ESTE ESTABLECIMIENTO' });
+    djPrev.materias.push(m2);
+    await setJson(page, JSON.stringify(djPrev)); await sleep(300);
+    rows = await rowsAll();
+    await btn(page, '#b-fill'); await sleep(500);
+    const rid = await P(page, n => { const r = window.__abcx.S.rows.find(x => window.ABCX_MATCH.normalize(x.nombre) === window.ABCX_MATCH.normalize(n)); return r && r.id; }, m2.nombre);
+    ok(rid && /^\d+\.\d\d$/.test(await val(page, 'nuevoDecimal' + rid)) && await val(page, 'inputCondicion' + rid) === 'REGULAR', 'v5: nota del JSON en M2 (' + m2.nombre + ') gana sobre la correspondencia');
+
+    // cambiar condición a EQUIVALENCIA desde el panel
+    await clearMaps(page); await reloadTable('#m-notas-dj');
+    await setJson(page, mk({ modulo: 5 })); await setCtl('#eq-cond', 'EQUIVALENCIA');
+    rows = await rowsAll();
+    await btn(page, '#b-fill'); await sleep(500);
+    cr = await corrRows(rows);
+    ok(cr.length === 39 && cr.every(r => r.cond === 'EQUIVALENCIA'), 'v5: elegir EQUIVALENCIA en el panel sigue funcionando (' + cr.length + ')');
+    await resetEq();
+
+    // compatibilidad v4: anio_ingreso sin planificación, sin objeto equivalencias -> nuevos valores por defecto
+    await clearMaps(page); await reloadTable('#m-notas-dj');
+    const v4 = JSON.parse(JSON.stringify(djBase)); v4.alumno.anio_ingreso = 3; v4.alumno.semestre_ingreso = 1;
+    await setJson(page, JSON.stringify(v4)); await sleep(300);
+    rows = await rowsAll();
+    await btn(page, '#b-fill'); await sleep(500);
+    cr = await corrRows(rows);
+    ok(cr.length === 39 && cr.every(r => r.cond === 'CORRESPONDENCIA') && await val(page, 'inputEstablecimiento' + cr[0].id) === 'DISP. N°21/22', 'v5 compatibilidad v4 (anio_ingreso 3): 39 filas CORRESPONDENCIA / DISP. N°21/22');
+
+    // JSON v4 con equivalencias explícitas EQUIVALENCIA / DISP. N° 21/22 se respeta
+    await clearMaps(page); await reloadTable('#m-notas-dj');
+    const v4e = JSON.parse(JSON.stringify(v4)); v4e.equivalencias = { condicion: 'EQUIVALENCIA', establecimiento: 'DISP. N° 21/22' };
+    await setJson(page, JSON.stringify(v4e)); await sleep(300);
+    rows = await rowsAll();
+    await btn(page, '#b-fill'); await sleep(500);
+    cr = await corrRows(rows);
+    ok(cr.length === 39 && cr.every(r => r.cond === 'EQUIVALENCIA') && await val(page, 'inputEstablecimiento' + cr[0].id) === 'DISP. N° 21/22', 'v5: equivalencias explícitas del JSON (EQUIVALENCIA, DISP. N° 21/22) se respetan');
+
+    // módulo inválido
+    await setJson(page, mk({ modulo: 9 })); await btn(page, '#b-val');
+    ok((await alerts(page)).some(a => /error/.test(a) && /modulo inválido/.test(a)), 'v5: planificacion_ingreso.modulo 9 -> error');
+    ok(await P(page, () => window.__clicks.every(c => c === 'buscarAlumno') && window.__submits === 0), 'en todas las pruebas v5 nunca se pulsó Guardar / NUEVA NOTA / Enviar / Anular');
+  }
 
   await btn(page, '#b-col'); await sleep(100);
   ok(await P(page, () => document.getElementById('abcx-host').shadowRoot.querySelector('#p').classList.contains('col')), 'panel colapsable');

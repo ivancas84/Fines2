@@ -1,6 +1,6 @@
-# Cargador de Títulos ABC ⇄ planfines v3 — Instalación y uso
+# Cargador de Títulos ABC ⇄ planfines v5 — Instalación y uso
 
-Versión 3.0.0: los 3 planes con los que trabaja planfines: **FINES 2 Ciencias Sociales** (723), **FINES 2 Gestión y Administración** (724) y **01 - DEJAyAM - Bachiller en Ciencias Sociales** (4878). Cualquier otro plan se marca como «plan no soportado».
+Versión 4.0.0: los 3 planes con los que trabaja planfines: **FINES 2 Ciencias Sociales** (723), **FINES 2 Gestión y Administración** (724) y **01 - DEJAyAM - Bachiller en Ciencias Sociales** (4878). Cualquier otro plan se marca como «plan no soportado».
 
 Extensión de Chrome que completa, **alumno por alumno**, la ventana "Administración del alumno" y la
 tabla de notas del **Sistema Provincial de Títulos** (misaplicaciones5.abc.gob.ar) con el JSON que exporta planfines.
@@ -17,11 +17,11 @@ tabla de notas del **Sistema Provincial de Títulos** (misaplicaciones5.abc.gob.
 5. Aparece "Cargador de Títulos ABC ⇄ planfines". Opcional: fijala con el ícono del rompecabezas.
 6. Si la pestaña del ABC ya estaba abierta, **recargala** (F5).
 
-## Actualizar a una versión nueva (por ejemplo de v2 a v3)
+## Actualizar a una versión nueva (por ejemplo de v4 a v5)
 1. Descomprimí el zip nuevo y **reemplazá el contenido de la misma carpeta** donde estaba la extensión
    (borrá los archivos viejos y copiá los nuevos; la carpeta debe seguir conteniendo `manifest.json`).
 2. En `chrome://extensions` tocá el botón **↻ (Volver a cargar)** de "Cargador de Títulos ABC ⇄ planfines".
-   Debe decir **Versión 3.0.0**.
+   Debe decir **Versión 5.0.0**.
 3. **Recargá (F5) la pestaña del ABC.**
 4. Las asociaciones de materias que guardaste se conservan (están en Chrome, no en la carpeta). Si cargaste la
    extensión desde otra carpeta, Chrome la toma como otra extensión: exportá las asociaciones antes y luego importalas.
@@ -77,12 +77,31 @@ En la ficha del alumno en planfines tocá el botón de exportación (ver `FORMAT
 El JSON pegado se guarda localmente (para no perderlo si la página se recarga) hasta que toques **Limpiar**.
 Nada se envía a ningún servidor: la extensión no tiene acceso a internet fuera de las páginas del ABC.
 
+## Correspondencias por planificación de ingreso (v5)
+Si el JSON trae `alumno.planificacion_ingreso`, el resumen muestra por ejemplo
+**Ingreso: 3° año, 1° cuat. (M5) · planificación: Ciencias Sociales - 2993/22 - 3 - 1 → Correspondencias: M1–M4 (42 materias)**,
+o **Ingreso: inicial (sin correspondencias)** si la planificación es inicial.
+Si no trae planificación, sigue valiendo `alumno.anio_ingreso` / `alumno.semestre_ingreso` (como en v4).
+
+Las filas anteriores a la planificación de ingreso se completan así: *Textual* tildado + `APROBADO`, condición **CORRESPONDENCIA**,
+establecimiento **DISP. N°21/22**, mes y año **vacíos y en amarillo** para completarlos a mano.
+
+En la sección de notas aparece el bloque **Correspondencias / equivalencias por ingreso**, donde podés:
+- ver o cambiar **Año ing** (Ninguno / 1 / 2 / 3) y **Sem ing** (1 / 2), aunque el JSON no los traiga (al cambiarlos a mano se usa la regla por año/semestre);
+- elegir la **Condición** (CORRESPONDENCIA o EQUIVALENCIA), un **Mes** y **Año** por defecto (opcionales) y el **Establecimiento**;
+- destildar **Completar correspondencias** para no hacerlas.
+
+Al tocar **Completar notas** se cargan las notas del JSON y, además, las correspondencias anteriores al ingreso.
+Las notas del JSON siempre tienen prioridad y las filas ya cargadas o bloqueadas no se tocan. Antes de guardar, completá los mes/año en amarillo.
+El registro indica cuántas notas del JSON y cuántas correspondencias se completaron.
+La extensión nunca presiona Guardar, NUEVA NOTA, Enviar ni Anular.
+
 ## Archivos
 - `manifest.json` — configuración (Manifest V3, sólo actúa en `misaplicaciones5.abc.gob.ar/SistemaProvincialTitulos/*`).
 - `src/content.js` — panel, detección de pantallas y completado.
 - `src/matcher.js` — normalización y asociación de nombres de materias.
 - `src/page-bridge.js` — puente al jQuery del sitio (datepicker / eventos).
-- `FORMATO_JSON.md`, `ejemplo_fines2_gestion.json`, `ejemplo_fines2_gestion_nombres_distintos.json`, `ejemplo_dejayam.json`, `ejemplo_dejayam_nombres_distintos.json`, `ejemplo.json`, `ejemplo_nombres_distintos.json` — formato de exportación y ejemplos de los 3 planes.
+- `FORMATO_JSON.md`, `ejemplo_fines2_gestion.json`, `ejemplo_fines2_gestion_nombres_distintos.json`, `ejemplo_dejayam.json`, `ejemplo_dejayam_ingreso_3.json`, `ejemplo_dejayam_nombres_distintos.json`, `ejemplo.json`, `ejemplo_nombres_distintos.json` — formato de exportación y ejemplos de los 3 planes.
 - `test/` — página de prueba (`mock.html`) y pruebas automáticas (`run-tests.js`).
 
 ## Si algo no coincide con el sitio real
