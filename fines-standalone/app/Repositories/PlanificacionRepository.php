@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FinesApp\Repositories;
 
+use FinesApp\Support\TablaColumnas;
 use PDO;
 
 final class PlanificacionRepository
@@ -17,7 +18,8 @@ final class PlanificacionRepository
      */
     public function opciones(): array
     {
-        $rows = $this->pdo->query('
+        $modulo = (new TablaColumnas($this->pdo))->modulo();
+        $rows = $this->pdo->query("
             SELECT planificacion.id,
                    planificacion.plan,
                    planificacion.anio,
@@ -28,29 +30,22 @@ final class PlanificacionRepository
             INNER JOIN plan ON plan.id = planificacion.plan
             ORDER BY plan.orientacion ASC,
                      plan.resolucion ASC,
-                     CAST(planificacion.anio AS UNSIGNED) ASC,
-                     CAST(planificacion.semestre AS UNSIGNED) ASC,
+                     {$modulo} ASC,
                      planificacion.id ASC
-        ')->fetchAll();
+        ")->fetchAll();
 
         $repetidos = [];
         foreach ($rows as $row) {
-            $clave = $this->tramo($row);
+            $clave = $this->etiqueta($row);
             $repetidos[$clave] = ($repetidos[$clave] ?? 0) + 1;
         }
 
         foreach ($rows as &$row) {
-            $partes = array_filter([
-                trim((string) ($row['orientacion'] ?? '')),
-                trim((string) ($row['resolucion'] ?? '')),
-                trim((string) ($row['anio'] ?? '')),
-                trim((string) ($row['semestre'] ?? '')),
-            ], static fn (string $parte): bool => $parte !== '');
-            $label = implode(' - ', $partes);
-            if (($repetidos[$this->tramo($row)] ?? 0) > 1) {
+            $label = $this->etiqueta($row);
+            if ($label !== '' && ($repetidos[$label] ?? 0) > 1) {
                 $label .= ' (' . $row['id'] . ')';
             }
-            $row['label'] = $label;
+            $row['label'] = $label !== '' ? $label : (string) $row['id'];
         }
         unset($row);
 
@@ -87,11 +82,43 @@ final class PlanificacionRepository
         return array_map(static fn (mixed $id): string => (string) $id, $stmt->fetchAll(PDO::FETCH_COLUMN));
     }
 
-    /** @param array<string, mixed> $row */
-    private function tramo(array $row): string
+    /**
+     * La planificación indicada y las que siguen por planificacion_siguiente.
+     *
+     * @return list<string>
+     */
+    public function cadenaDesde(string $planificacionId): array
     {
-        return trim((string) ($row['plan'] ?? ''))
-            . '|' . trim((string) ($row['anio'] ?? ''))
-            . '|' . trim((string) ($row['semestre'] ?? ''));
+        $actual = trim($planificacionId);
+        if ($actual === '' || !(new TablaColumnas($this->pdo))->tiene('planificacion', 'planificacion_siguiente')) {
+            return [];
+        }
+
+        $ids = [];
+        $stmt = $this->pdo->prepare('SELECT planificacion_siguiente FROM planificacion WHERE id = :id LIMIT 1');
+        for ($paso = 0; $paso < 12 && $actual !== ''; $paso++) {
+            if (isset($ids[$actual])) {
+                break;
+            }
+            $ids[$actual] = true;
+            $stmt->execute(['id' => $actual]);
+            $siguiente = $stmt->fetchColumn();
+            $actual = $siguiente === false ? '' : trim((string) $siguiente);
+        }
+
+        return array_keys($ids);
+    }
+
+    /** @param array<string, mixed> $row */
+    private function etiqueta(array $row): string
+    {
+        $partes = array_filter([
+            trim((string) ($row['orientacion'] ?? '')),
+            trim((string) ($row['resolucion'] ?? '')),
+            trim((string) ($row['anio'] ?? '')),
+            trim((string) ($row['semestre'] ?? '')),
+        ], static fn (string $parte): bool => $parte !== '');
+
+        return implode(' - ', $partes);
     }
 }

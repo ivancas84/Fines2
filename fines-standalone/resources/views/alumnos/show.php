@@ -372,11 +372,21 @@ $renderCalificacionesTable = static function (array $calificaciones) use ($alumn
             </label>
             <label class="form-label">Libro <input class="form-control" name="libro" maxlength="45" value="<?= e($v($alumno, 'libro')) ?>"></label>
             <label class="form-label">Folio <input class="form-control" name="folio" maxlength="45" value="<?= e($v($alumno, 'folio')) ?>"></label>
+            <?php if ($alumno !== null && $auth->canEdit()) : ?>
+                <div class="align-self-end">
+                    <button class="btn btn-outline-primary" type="submit" form="asignar-libro-folio">Asignar Libro y Folio</button>
+                </div>
+            <?php endif; ?>
             <label class="form-label">Fecha titulacion <input class="form-control" type="date" name="fecha_titulacion" value="<?= e($v($alumno, 'fecha_titulacion')) ?>"></label>
             <label class="form-label form-wide">Observaciones <textarea class="form-control" name="observaciones" rows="3"><?= e($v($alumno, 'observaciones')) ?></textarea></label>
         </div>
         <button class="btn btn-primary mt-3" type="submit">Guardar alumno</button>
     </form>
+    <?php if ($alumno !== null && $auth->canEdit()) : ?>
+        <form id="asignar-libro-folio" method="post" action="<?= e(url('/personas/' . $persona['id'] . '/alumno/asignar-libro-folio')) ?>">
+            <?= $csrf->field() ?>
+        </form>
+    <?php endif; ?>
 </section>
 
 <?php if ($alumno !== null) : ?>

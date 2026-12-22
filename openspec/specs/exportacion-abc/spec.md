@@ -50,11 +50,37 @@ Antes de copiar, si falta el DNI, el apellido, el nombre, un plan con código AB
 - **THEN** no aparece el aviso de faltantes y la copia sigue
 
 ### Requirement: Objeto alumno
-El JSON MUST incluir `alumno` con las claves `tipo_documento`, `dni`, `apellido`, `nombre`, `sexo`, `fecha_nacimiento`, `nacionalidad`, `ciudad_nacimiento` y `provincia_nacimiento`. `tipo_documento` MUST ser `DNI`. `dni` MUST ser solo dígitos o `""`. Apellido y nombre MUST ser el texto guardado, recortado, o `""`. Una clave ausente en la base MUST ir como `""` o `null`, nunca omitida ni completada con un valor inventado.
+El JSON MUST incluir `alumno` con `tipo_documento`, `dni`, `apellido`, `nombre`, `sexo`, `fecha_nacimiento`, `nacionalidad`, `ciudad_nacimiento`, `provincia_nacimiento`, `anio_ingreso`, `semestre_ingreso` y `origen_anio_ingreso`. `tipo_documento` MUST ser `DNI`. `dni` MUST ser solo dígitos o `""`. Apellido y nombre MUST ser el texto guardado, recortado, o `""`. Una clave de identidad o de nacimiento ausente en la base MUST ir como `""` o `null`.
 
 #### Scenario: Persona con documento y sin apellido
 - **WHEN** el documento es `41.234.567` y el apellido está vacío
 - **THEN** `dni` es `41234567`, `apellido` es `""` y `tipo_documento` es `DNI`
+
+### Requirement: Año y semestre de ingreso
+`anio_ingreso` MUST ser 1, 2 o 3, o `null`. `semestre_ingreso` MUST ser 1, 2 o `null`. Los dos MUST salir de `planificacion.anio` y `planificacion.semestre` de `alumno.planificacion_ingreso`. Si esa planificación existe, `origen_anio_ingreso` MUST ser `ficha`. Si no existe, los tres MUST ser `null`. Un semestre de planificación distinto de 1 o 2 MUST exportarse como `null` junto con el año y el origen. El JSON MUST NOT incluir un objeto raíz `equivalencias`.
+
+#### Scenario: Año de ficha sin semestre
+- **WHEN** la planificación del alumno es año 3 y semestre 1, y la comisión más antigua es del tramo 1/2
+- **THEN** `anio_ingreso` es 3, `semestre_ingreso` es 1 y `origen_anio_ingreso` es `ficha`
+
+#### Scenario: Planificación de tercer año
+- **WHEN** la planificación del alumno es año 3 y semestre 1
+- **THEN** `anio_ingreso` es 3, `semestre_ingreso` es 1 y `origen_anio_ingreso` es `ficha`
+
+#### Scenario: Sin planificación
+- **WHEN** `alumno.planificacion_ingreso` es nulo
+- **THEN** `anio_ingreso`, `semestre_ingreso` y `origen_anio_ingreso` son `null`, y `planificacion_ingreso` es `null`
+
+### Requirement: Objeto planificacion_ingreso
+Si hay planificación elegida, `alumno.planificacion_ingreso` MUST ser un objeto con `id`, `nombre` igual a la etiqueta del selector, `anio`, `semestre`, `modulo` e `inicial` booleano. Si no hay, MUST ser `null`. `anio_ingreso` y `semestre_ingreso` MUST seguir en `alumno`.
+
+#### Scenario: Planificación elegida
+- **WHEN** la planificación es año 2, semestre 1, módulo 3 e `inicial` 0
+- **THEN** el objeto trae esos valores, `inicial` es `false` y `anio_ingreso` sigue en 2
+
+#### Scenario: Sin objeto de equivalencias
+- **WHEN** se exporta cualquier alumno
+- **THEN** el JSON no tiene la clave `equivalencias`
 
 ### Requirement: Sexo y fecha de nacimiento
 `sexo` MUST ser `M` si el valor guardado es 1, `F` si es 2, `X` si es 3, y `""` en cualquier otro caso. `fecha_nacimiento` MUST ser `AAAA-MM-DD` armada con día, mes y año de nacimiento cuando forman una fecha válida. Si no la forman y `persona.fecha_nacimiento` es una fecha válida, MUST usarse esa. Si ninguna es válida, MUST ser `""`.
@@ -68,7 +94,7 @@ El JSON MUST incluir `alumno` con las claves `tipo_documento`, `dni`, `apellido`
 - **THEN** `sexo` es `""`
 
 ### Requirement: Nacionalidad y lugar de nacimiento
-`nacionalidad` MUST ser `ARGENTINA` si el texto, sin distinguir mayúsculas, es Argentina, Argentino o Argentina con variante de género. Otro texto no vacío MUST ser `OTRA`. Vacío MUST ser `""`. `ciudad_nacimiento` MUST ser `lugar_nacimiento` recortado, o `""`. `provincia_nacimiento` MUST ser `persona.provincia_nacimiento` recortado, o `""` si está vacío. No se completa con `lugar_nacimiento` ni con un valor por defecto.
+`nacionalidad` MUST ser `ARGENTINA` si el texto, sin distinguir mayúsculas, es Argentina, Argentino o Argentina con variante de género. Otro texto no vacío MUST ser `OTRA`. Vacío MUST ser `""`. `ciudad_nacimiento` MUST ser `lugar_nacimiento` recortado, o `""`. `provincia_nacimiento` MUST ser `persona.provincia_nacimiento` recortado. Si está vacío, MUST ser `Buenos Aires`, el mismo texto que muestra la ficha. No se completa con `lugar_nacimiento`.
 
 #### Scenario: Nacionalidad argentina y un solo lugar
 - **WHEN** nacionalidad es `argentina`, lugar de nacimiento es `BERAZATEGUI` y la provincia guardada es `  Buenos Aires  `
@@ -76,7 +102,7 @@ El JSON MUST incluir `alumno` con las claves `tipo_documento`, `dni`, `apellido`
 
 #### Scenario: Provincia vacía
 - **WHEN** `persona.provincia_nacimiento` es nulo
-- **THEN** `provincia_nacimiento` es `""`
+- **THEN** `provincia_nacimiento` es `Buenos Aires`
 
 #### Scenario: Otra nacionalidad
 - **WHEN** nacionalidad es `Paraguaya`
@@ -109,7 +135,7 @@ Cada plan MUST poder guardar `codigo_abc` nulo o uno de `723`, `724` y `4878`. L
 - **THEN** ninguno de esos dos recibe `723` por la carga automática
 
 ### Requirement: Una entrada por código de la disposición
-Cada disposición aprobada del plan del alumno MUST producir una entrada por cada código guardado. Dos códigos MUST producir dos entradas con la misma calificación y el mismo `id_planfines`. Cada `codigo_abc` MUST ser un solo id, o `null` si la disposición no tiene códigos. Una materia de otro plan MUST NOT incluirse.
+Cada disposición aprobada del plan del alumno cuyo tramo no es anterior al ingreso resuelto MUST producir una entrada por cada código guardado. Dos códigos MUST producir dos entradas con la misma calificación y el mismo `id_planfines`. Cada `codigo_abc` MUST ser un solo id, o `null` si la disposición no tiene códigos. Una materia de otro plan MUST NOT incluirse. Una disposición anterior al ingreso resuelto MUST NOT producir entradas.
 
 #### Scenario: Disposición DEJAyAM con dos códigos
 - **WHEN** la disposición `2023031001` está aprobada con nota 8 y tiene `206350` y `206786`
@@ -135,21 +161,21 @@ Cada disposición aprobada del plan del alumno MUST producir una entrada por cad
 - **THEN** `2023031001` queda con `206350` y `206786`, y `60b3abb31c5bf` queda con `26744` y `codigo_abc_2` nulo
 
 ### Requirement: Qué calificación se elige
-La calificación elegida de una disposición MUST ser la no archivada antes que la archivada, la aprobada antes que la no aprobada, y después la mayor `nota_final`. Está aprobada si `nota_final` es mayor o igual a 7 o `crec` es mayor o igual a 4. Si la elegida no está aprobada, la disposición MUST NOT exportarse, salvo que sea equivalencia.
+La calificación elegida de una disposición MUST ser la no archivada antes que la archivada, la aprobada antes que la no aprobada, y después la mayor `nota_final`. Está aprobada si `nota_final` es mayor o igual a 7 o `crec` es mayor o igual a 4. Si la elegida no está aprobada, la disposición MUST NOT exportarse.
 
 #### Scenario: Nota vigente desaprobada
-- **WHEN** una disposición tiene una nota 6 no archivada y una nota 8 archivada, y no es equivalencia
+- **WHEN** una disposición tiene una nota 6 no archivada y una nota 8 archivada
 - **THEN** no se exporta, porque la calificación elegida es la 6
 
 ### Requirement: Calificación numérica o textual
-Si `nota_final` es mayor o igual a 7, `calificacion` MUST ser un entero JSON, sin parte decimal. `8.00` se exporta como `8`. Si el valor guardado no es entero, MUST redondearse al entero más cercano. Si la materia solo está aprobada por `crec`, `calificacion` MUST ser ese `crec` como entero JSON, con el mismo redondeo. MUST NOT ser el texto `APROBADO`. La condición de una materia que no es equivalencia MUST ser `REGULAR`. Su `establecimiento` MUST ser `ESTE ESTABLECIMIENTO`.
+Si `nota_final` es mayor o igual a 7, `calificacion` MUST ser un entero JSON, sin parte decimal. `8.00` se exporta como `8`. Si el valor guardado no es entero, MUST redondearse al entero más cercano. Si la materia solo está aprobada por `crec`, `calificacion` MUST ser ese `crec` como entero JSON, con el mismo redondeo. MUST NOT ser el texto `APROBADO`. La condición MUST ser `REGULAR`. El `establecimiento` MUST ser `ESTE ESTABLECIMIENTO`.
 
 #### Scenario: Nota entera
-- **WHEN** la nota final aprobada es 8.00 y no es equivalencia
+- **WHEN** la nota final aprobada es 8.00
 - **THEN** `calificacion` es el número 8, `condicion` es `REGULAR` y `establecimiento` es `ESTE ESTABLECIMIENTO`
 
 #### Scenario: Nota guardada con decimales
-- **WHEN** la nota final aprobada es 7.50 y no es equivalencia
+- **WHEN** la nota final aprobada es 7.50
 - **THEN** `calificacion` es el entero 8
 
 #### Scenario: Solo CREC
@@ -157,15 +183,19 @@ Si `nota_final` es mayor o igual a 7, `calificacion` MUST ser un entero JSON, si
 - **THEN** `calificacion` es el número 4 y `condicion` es `REGULAR`
 
 ### Requirement: Equivalencias
-Una disposición cuyo tramo (`anio`/`semestre`) es anterior al tramo de ingreso MUST exportarse como equivalencia, aunque no tenga nota. El tramo de ingreso es el año de ingreso y el semestre, o `1` si el semestre está vacío. Sin año de ingreso no hay equivalencias. `calificacion` MUST ser `APROBADO`, `condicion` MUST ser `EQUIVALENCIA` y `establecimiento` MUST ser `DISP. N° 21/22`.
+Una disposición anterior al ingreso MUST NOT exportarse. Con planificación elegida, solo entran las de esa fila y las que siguen por `planificacion_siguiente`, y solo si están aprobadas. Sin planificación, no se omite una disposición por ser anterior. MUST NOT completar años anteriores con `EQUIVALENCIA` ni con `APROBADO`. La extensión de Chrome completa esas correspondencias.
 
 #### Scenario: Ingreso en 2/1
-- **WHEN** el alumno tiene año de ingreso 2 y semestre de ingreso 1
-- **THEN** las disposiciones `1/1` y `1/2` se exportan con `EQUIVALENCIA`, `APROBADO` y `DISP. N° 21/22`, y `2/1` no es equivalencia
+- **WHEN** el ingreso resuelto es año 2 y semestre 1, `1/1` no tiene nota, `1/2` tiene nota 9 y `2/1` tiene nota 8
+- **THEN** `1/1` y `1/2` no están en `materias`, y `2/1` se exporta con `condicion` `REGULAR` y `calificacion` 8
 
 #### Scenario: Sin año de ingreso
-- **WHEN** el alumno no tiene año de ingreso y no tiene notas aprobadas
+- **WHEN** el ingreso resuelto es nulo y no hay notas aprobadas
 - **THEN** `materias` queda vacía
+
+#### Scenario: Sin ingreso y con nota anterior
+- **WHEN** el ingreso resuelto es nulo y `1/1` está aprobada con nota 8
+- **THEN** esa disposición se exporta con `condicion` `REGULAR` y `calificacion` 8
 
 ### Requirement: Año de cursada y módulo
 `anio` MUST ser el año de la planificación, 1, 2 o 3; si no, `null` y el aviso MUST nombrar la materia. En 4878, la primera entrada MUST usar el módulo `(anio - 1) * 2 + 1` y la segunda, si hay otro código, `(anio - 1) * 2 + 2`. El semestre MUST NOT elegir el módulo. En 723 y 724 la clave `modulo` MUST NOT estar.
@@ -202,16 +232,16 @@ Si la entrada tiene `codigo_abc`, el nombre MUST ser el del catálogo de `FORMAT
 - **THEN** se exporta el nombre de la asignatura tal como está guardado
 
 ### Requirement: Mes y año de aprobación
-`mes` y `anio_aprobacion` MUST salir de `calendario.fin` cuando la cadena `calificacion.curso` → `curso.comision` → `comision.calendario` da una fecha válida. Si no, MUST usarse `calificacion.fecha`. Si ninguna es válida, ambos MUST ser `null`. MUST NOT completarse con el año del calendario, el inicio, el semestre ni una fecha fija.
+`mes` MUST ser el mes de `calificacion.fecha`. Si está vacía, el mes de `calendario.fin` del curso. Si no hay curso o ese fin no es válido, el mes de `calendario.fin` de una comisión del alumno: primero la de la misma planificación y, si no hay, la del mismo año y semestre. `anio_aprobacion` MUST ser el año de `calificacion.fecha` y, si está vacía, `calendario.anio` en ese mismo orden. Sin dato, cada campo MUST ser `null`. MUST NOT usar `calendario.inicio` ni el semestre como mes.
 
-#### Scenario: Fin del calendario del curso
-- **WHEN** la calificación elegida tiene curso y `calendario.fin` es 2024-07-05, aunque `calificacion.fecha` sea otra
-- **THEN** `mes` es 7 y `anio_aprobacion` es 2024
+#### Scenario: La fecha de la calificación manda
+- **WHEN** `calificacion.fecha` es 2024-03-02 y el fin del curso es 2024-07-05
+- **THEN** `mes` es 3 y `anio_aprobacion` es 2024
 
-#### Scenario: Sin curso, con fecha de la calificación
-- **WHEN** la calificación elegida no tiene curso y `calificacion.fecha` es 2024-07-15
-- **THEN** `mes` es 7 y `anio_aprobacion` es 2024
+#### Scenario: Sin fecha y con calendario del curso
+- **WHEN** `calificacion.fecha` está vacía, `calendario.fin` del curso es 2024-07-05 y `calendario.anio` es 2023
+- **THEN** `mes` es 7 y `anio_aprobacion` es 2023
 
-#### Scenario: Equivalencia sin calificación
-- **WHEN** la materia es equivalencia y no tiene fecha de calendario ni de calificación
-- **THEN** `mes` y `anio_aprobacion` son `null`
+#### Scenario: Sin curso y sin fin, con año de la comisión
+- **WHEN** no hay fecha ni fin, y la comisión del mismo tramo tiene `calendario.anio` 2019
+- **THEN** `mes` es `null` y `anio_aprobacion` es 2019

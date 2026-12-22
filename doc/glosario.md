@@ -92,6 +92,12 @@ Representa una asociación dirigida entre dos comisiones. `comision` y `relacion
 
 **Referencia técnica:** `comision_relacionada`. FK: `comision_relacionada.comision` → `comision.id` (NOT NULL); `comision_relacionada.relacion` → `comision.id` (NOT NULL).
 
+## Configuración libro folio
+
+Representa el último libro y el último folio ya utilizados. Guarda una sola fila: `id` es 1. `ultimo_libro` es un entero mayor o igual que 1. `ultimo_folio` está entre 1 y 200. No declara claves foráneas y ninguna otra tabla la referencia.
+
+**Referencia técnica:** `configuracion_libro_folio`. Sin claves foráneas salientes. Sin claves foráneas entrantes.
+
 ## Contralor
 
 Representa un contralor de una planilla docente. La planilla es obligatoria. No hay unicidad sobre esa columna: una planilla puede tener varios contralores.
@@ -210,13 +216,15 @@ Puede tener varias planificaciones. Puede estar referenciado por varios alumnos 
 
 ## Planificación
 
-Representa la planificación de un plan en un año y un semestre. El plan, el año y el semestre son obligatorios. No hay unicidad de esa combinación: pueden existir varias planificaciones con el mismo plan, año y semestre.
+Representa la planificación de un plan en un año y un semestre. El plan, el año y el semestre son obligatorios y siguen identificando el período. No hay unicidad de esa combinación: pueden existir varias planificaciones con el mismo plan, año y semestre.
+
+`planificacion_siguiente` es opcional y apunta a otra planificación. Como máximo una planificación nombra a cada destino. `inicial` es 1 cuando ninguna otra fila la nombra como siguiente, y 0 cuando alguna la nombra. Ese valor no se deduce de que su propia siguiente sea NULL.
 
 Una planificación puede tener varias disposiciones. Puede estar referenciada por varias comisiones; esa referencia es opcional en la comisión. Puede estar referenciada por varios alumnos como planificación de ingreso; esa referencia es opcional en el alumno.
 
 `planificacion.pfid` no tiene tabla destino declarada.
 
-**Referencia técnica:** `planificacion`. FK: `planificacion.plan` → `plan.id` (NOT NULL). Entrante: `alumno.planificacion_ingreso` → `planificacion.id`.
+**Referencia técnica:** `planificacion`. FK: `planificacion.plan` → `plan.id` (NOT NULL); `planificacion.planificacion_siguiente` → `planificacion.id` (NULL). Entrante: `alumno.planificacion_ingreso` → `planificacion.id`.
 
 ## Planilla docente
 
@@ -283,9 +291,9 @@ Tampoco queda determinada la equivalencia entre `toma.planilla_docente` y `asign
 
 | Concepto | Cantidad |
 | --- | ---: |
-| Entidades documentadas | 30 |
-| Claves foráneas documentadas | 46 |
-| Tablas documentadas sin clave foránea saliente | 10 |
+| Entidades documentadas | 31 |
+| Claves foráneas documentadas | 47 |
+| Tablas documentadas sin clave foránea saliente | 11 |
 | Grupos de columnas con nombre sugerido y sin FK | 2, listados arriba |
 
 Tablas que vinculan entidades, sin unicidad declarada del par o de la combinación: `alumno_comision` (comisión anulable), `asignacion_planilla_docente`, `comision_relacionada`, `disposicion`, `disposicion_pendiente`, `horario`, `designacion` (persona, cargo y sede) y `calificacion` (alumno, disposición y curso opcional).

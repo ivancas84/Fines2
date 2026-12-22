@@ -13,7 +13,9 @@ use FinesApp\Integrations\ProgramaFines\ProgramaFinesMapper;
 use FinesApp\Integrations\ProgramaFines\ProgramaFinesSession;
 use FinesApp\Repositories\AlumnoComisionRepository;
 use FinesApp\Support\AbcExport;
+use FinesApp\Support\TablaColumnas;
 use FinesApp\Repositories\AlumnoRepository;
+use FinesApp\Repositories\LibroFolioRepository;
 use FinesApp\Repositories\CalificacionRepository;
 use FinesApp\Repositories\DetallePersonaRepository;
 use FinesApp\Repositories\PersonaRepository;
@@ -97,6 +99,17 @@ final class AlumnoController extends Controller
 
         $alumno = (new AlumnoRepository($this->pdo))->byPersona($personaId) ?? [];
         $planId = trim((string) ($alumno['planificacion_plan'] ?? ''));
+        $planificacionId = trim((string) ($alumno['planificacion_ingreso'] ?? ''));
+        $planificaciones = new PlanificacionRepository($this->pdo);
+        $nombrePlanificacion = '';
+        if ($planificacionId !== '') {
+            foreach ($planificaciones->opciones() as $opcion) {
+                if ((string) ($opcion['id'] ?? '') === $planificacionId) {
+                    $nombrePlanificacion = (string) ($opcion['label'] ?? '');
+                    break;
+                }
+            }
+        }
         $lectura = [
             'plan_codigo_abc' => null,
             'plan_orientacion' => (string) ($alumno['plan_orientacion'] ?? ''),
@@ -106,13 +119,21 @@ final class AlumnoController extends Controller
             $lectura = (new CalificacionRepository($this->pdo))->disposicionesParaAbc((string) $alumno['id'], $planId);
         }
 
-        $exportacion = AbcExport::build($persona, [
+        $datos = [
             'plan' => $planId,
             'plan_codigo_abc' => $lectura['plan_codigo_abc'],
             'plan_orientacion' => $lectura['plan_orientacion'],
+            'planificacion_ingreso' => $planificacionId,
+            'planificacion_nombre' => $nombrePlanificacion,
             'planificacion_anio' => (string) ($alumno['planificacion_anio'] ?? ''),
             'planificacion_semestre' => (string) ($alumno['planificacion_semestre'] ?? ''),
-        ], $lectura['disposiciones']);
+            'planificacion_modulo' => $alumno['planificacion_modulo'] ?? null,
+            'planificacion_inicial' => $alumno['planificacion_inicial'] ?? 0,
+        ];
+        if ((new TablaColumnas($this->pdo))->tiene('planificacion', 'planificacion_siguiente')) {
+            $datos['planificaciones_cadena'] = $planificacionId !== '' ? $planificaciones->cadenaDesde($planificacionId) : [];
+        }
+        $exportacion = AbcExport::build($persona, $datos, $lectura['disposiciones']);
 
         header('Cache-Control: no-store');
         Response::json($exportacion);
@@ -217,6 +238,23 @@ final class AlumnoController extends Controller
         ]);
 
         Session::flash('notice', 'Datos de alumno guardados.');
+        Response::redirect(url("/personas/{$personaId}/alumno"));
+    }
+
+    public function asignarLibroFolio(Request $request, array $vars = []): void
+    {
+        $this->requireEdit();
+        $this->csrf->validate($request->input('_token'));
+        $personaId = (string) ($vars['id'] ?? '');
+
+        try {
+            $resultado = (new LibroFolioRepository($this->pdo))->asignarPorPersona($personaId);
+        } catch (\Throwable) {
+            Session::flash('error', 'No se pudo asignar libro y folio.');
+            Response::redirect(url("/personas/{$personaId}/alumno"));
+        }
+
+        Session::flash($resultado['ok'] ? 'notice' : 'error', $resultado['mensaje']);
         Response::redirect(url("/personas/{$personaId}/alumno"));
     }
 

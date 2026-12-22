@@ -172,8 +172,12 @@ $esTramoFinal = (int) ($comision['planificacion_anio'] ?? 0) === 3
                 ])));
                 $fechaNacimiento = persona_fecha_nacimiento($alumno);
                 $dni = $normalizeDni($alumno['numero_documento'] ?? '');
+                $estadoAbc = trim((string) ($alumno['estado_abc'] ?? ''));
+                if ($estadoAbc === '') {
+                    $estadoAbc = 'SIN PROCESAR';
+                }
                 ?>
-                <tr data-estado-abc="<?= e((string) ($alumno['estado_abc'] ?? '')) ?>">
+                <tr data-estado-abc="<?= e($estadoAbc) ?>">
                     <td>
                         <strong><?= e(trim(($alumno['apellidos'] ?? '') . ', ' . ($alumno['nombres'] ?? ''), ' ,')) ?></strong>
                     </td>
@@ -185,7 +189,7 @@ $esTramoFinal = (int) ($comision['planificacion_anio'] ?? 0) === 3
                     <td><?= e($fechaNacimiento) ?></td>
                     <td><?= e($sexoLabel($alumno['sexo'] ?? null)) ?></td>
                     <td><?= e($tramoIngreso($alumno)) ?></td>
-                    <td><?= e((string) ($alumno['estado_abc'] ?? '')) ?></td>
+                    <td><?= e($estadoAbc) ?></td>
                     <td>
                         <?php if (($alumno['aprobadas_por_tramo'] ?? []) === [] && (int) ($alumno['aprobadas_otros_planes'] ?? 0) === 0) : ?>
                             <span class="text-secondary">Sin calificaciones aprobadas</span>

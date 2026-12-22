@@ -1,0 +1,12 @@
+# Spec Delta
+
+## MODIFIED Requirements
+
+### Requirement: Fidelidad a las claves foráneas
+
+El glosario MUST documentar las claves foráneas de `doc/fines.sql` que no salen de `telefono` ni de `email`, incluidas las dos de `plan`, y MUST NOT presentar otra relación como declarada.
+
+#### Scenario: Las 45 claves foráneas documentadas están presentes
+
+- **WHEN** se contrastan las relaciones declaradas del glosario con el esquema actualizado
+- **THEN** el glosario menciona exactamente estas 46 referencias y ninguna otra como clave foránea: `alumno.persona` → `persona.id`; `alumno.plan` → `plan.id`; `alumno.planificacion_ingreso` → `planificacion.id`; `alumno.resolucion_inscripcion` → `resolucion.id`; `alumno_comision.comision` → `comision.id`; `alumno_comision.alumno` → `alumno.id`; `asignacion_planilla_docente.planilla_docente` → `planilla_docente.id`; `asignacion_planilla_docente.toma` → `toma.id`; `calificacion.alumno` → `alumno.id`; `calificacion.curso` → `curso.id`; `calificacion.disposicion` → `disposicion.id`; `centro_educativo.domicilio` → `domicilio.id`; `comision.calendario` → `calendario.id`; `comision.comision_siguiente` → `comision.id`; `comision.modalidad` → `modalidad.id`; `comision.planificacion` → `planificacion.id`; `comision.sede` → `sede.id`; `comision_relacionada.comision` → `comision.id`; `comision_relacionada.relacion` → `comision.id`; `contralor.planilla_docente` → `planilla_docente.id`; `curso.comision` → `comision.id`; `curso.disposicion` → `disposicion.id`; `designacion.cargo` → `cargo.id`; `designacion.persona` → `persona.id`; `designacion.sede` → `sede.id`; `detalle_persona.persona` → `persona.id`; `detalle_persona.archivo` → `file.id`; `disposicion.asignatura` → `asignatura.id`; `disposicion.planificacion` → `planificacion.id`; `disposicion_pendiente.alumno` → `alumno.id`; `disposicion_pendiente.disposicion` → `disposicion.id`; `distribucion_horaria.disposicion` → `disposicion.id`; `horario.curso` → `curso.id`; `horario.dia` → `dia.id`; `persona.domicilio` → `domicilio.id`; `plan.resolucion` → `resolucion.id`; `plan.distribucion_horaria` → `distribucion_horaria.id`; `planificacion.plan` → `plan.id`; `sede.centro_educativo` → `centro_educativo.id`; `sede.domicilio` → `domicilio.id`; `sede.organizacion` → `sede.id`; `sede.tipo_sede` → `tipo_sede.id`; `toma.curso` → `curso.id`; `toma.docente` → `persona.id`; `toma.reemplazo` → `persona.id`; `toma.planilla_docente` → `planilla_docente.id`

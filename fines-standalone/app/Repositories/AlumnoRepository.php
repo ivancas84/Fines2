@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FinesApp\Repositories;
 
+use FinesApp\Support\TablaColumnas;
 use PDO;
 
 final class AlumnoRepository
@@ -22,10 +23,17 @@ final class AlumnoRepository
 
     public function byPersona(string $personaId): ?array
     {
+        $columnas = new TablaColumnas($this->pdo);
+        $modulo = $columnas->modulo() . ' AS planificacion_modulo';
+        $inicial = $columnas->tiene('planificacion', 'inicial')
+            ? 'planificacion.inicial AS planificacion_inicial'
+            : '0 AS planificacion_inicial';
         $stmt = $this->pdo->prepare("
             SELECT alumno.*,
                    planificacion.anio AS planificacion_anio,
                    planificacion.semestre AS planificacion_semestre,
+                   {$modulo},
+                   {$inicial},
                    planificacion.plan AS planificacion_plan,
                    plan.orientacion AS plan_orientacion,
                    plan.resolucion AS plan_resolucion

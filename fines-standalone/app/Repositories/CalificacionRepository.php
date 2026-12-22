@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FinesApp\Repositories;
 
+use FinesApp\Support\TablaColumnas;
 use PDO;
 
 final class CalificacionRepository
@@ -20,7 +21,7 @@ final class CalificacionRepository
      */
     public function disposicionesParaAbc(string $alumnoId, string $planId): array
     {
-        $planStmt = $this->pdo->prepare('
+        $planStmt = $this->prepare('
             SELECT codigo_abc, orientacion
             FROM plan
             WHERE id = :plan_id
@@ -35,10 +36,11 @@ final class CalificacionRepository
             ];
         }
 
-        $stmt = $this->pdo->prepare('
+        $stmt = $this->prepare('
             SELECT disposicion.id AS disposicion_id,
                    disposicion.codigo_abc,
                    disposicion.codigo_abc_2,
+                   planificacion.id AS planificacion_id,
                    planificacion.plan AS plan_id,
                    planificacion.anio,
                    planificacion.semestre,
@@ -48,7 +50,8 @@ final class CalificacionRepository
                    calificacion.nota_final,
                    calificacion.crec,
                    calificacion.fecha,
-                   calendario.fin AS calendario_fin
+                   calendario.fin AS calendario_fin,
+                   calendario.anio AS calendario_anio
             FROM disposicion
             INNER JOIN planificacion ON planificacion.id = disposicion.planificacion
             INNER JOIN asignatura ON asignatura.id = disposicion.asignatura
@@ -59,8 +62,7 @@ final class CalificacionRepository
             LEFT JOIN comision ON comision.id = curso.comision
             LEFT JOIN calendario ON calendario.id = comision.calendario
             WHERE planificacion.plan = :plan_id
-            ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
-                     CAST(planificacion.semestre AS UNSIGNED) ASC,
+            ORDER BY planificacion.modulo ASC,
                      asignatura.nombre ASC,
                      disposicion.id ASC,
                      calificacion.id ASC
@@ -70,12 +72,14 @@ final class CalificacionRepository
             'plan_id' => $planId,
         ]);
 
+        $comisiones = $this->calendariosDeComisiones($alumnoId);
         $disposiciones = [];
         foreach ($stmt->fetchAll() as $row) {
             $id = (string) $row['disposicion_id'];
             if (!isset($disposiciones[$id])) {
                 $disposiciones[$id] = [
                     'id' => $id,
+                    'planificacion_id' => (string) ($row['planificacion_id'] ?? ''),
                     'plan_id' => (string) $row['plan_id'],
                     'anio' => (string) ($row['anio'] ?? ''),
                     'semestre' => (string) ($row['semestre'] ?? ''),
@@ -86,6 +90,12 @@ final class CalificacionRepository
                 ];
             }
             if ($row['calificacion_id'] !== null) {
+                $comision = $this->comisionDelTramo(
+                    $comisiones,
+                    (string) ($row['planificacion_id'] ?? ''),
+                    (string) ($row['anio'] ?? ''),
+                    (string) ($row['semestre'] ?? ''),
+                );
                 $disposiciones[$id]['calificaciones'][] = [
                     'id' => (string) $row['calificacion_id'],
                     'archivado' => (int) $row['archivado'],
@@ -93,6 +103,9 @@ final class CalificacionRepository
                     'crec' => $row['crec'],
                     'fecha' => $row['fecha'],
                     'calendario_fin' => $row['calendario_fin'],
+                    'calendario_anio' => $row['calendario_anio'],
+                    'calendario_fin_comision' => $comision['calendario_fin'] ?? null,
+                    'calendario_anio_comision' => $comision['calendario_anio'] ?? null,
                 ];
             }
         }
@@ -106,16 +119,81 @@ final class CalificacionRepository
         ];
     }
 
+    /**
+     * Comisiones del alumno con el calendario, para completar mes y año
+     * cuando la calificación no tiene curso.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function calendariosDeComisiones(string $alumnoId): array
+    {
+        $stmt = $this->prepare('
+            SELECT comision.planificacion,
+                   planificacion.anio,
+                   planificacion.semestre,
+                   calendario.anio AS calendario_anio,
+                   calendario.fin AS calendario_fin
+            FROM alumno_comision
+            INNER JOIN comision ON comision.id = alumno_comision.comision
+            INNER JOIN planificacion ON planificacion.id = comision.planificacion
+            LEFT JOIN calendario ON calendario.id = comision.calendario
+            WHERE alumno_comision.alumno = :alumno_id
+        ');
+        $stmt->execute(['alumno_id' => $alumnoId]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Primero la comisión de la misma planificación. Si no hay, la del mismo
+     * año y semestre. Entre varias, prioriza la que tiene fin de calendario.
+     *
+     * @param list<array<string, mixed>> $comisiones
+     * @return array<string, mixed>|null
+     */
+    private function comisionDelTramo(array $comisiones, string $planificacionId, string $anio, string $semestre): ?array
+    {
+        $exactas = [];
+        $mismoTramo = [];
+        foreach ($comisiones as $comision) {
+            if ($planificacionId !== '' && (string) ($comision['planificacion'] ?? '') === $planificacionId) {
+                $exactas[] = $comision;
+                continue;
+            }
+            if ($anio !== '' && trim((string) ($comision['anio'] ?? '')) === $anio
+                && trim((string) ($comision['semestre'] ?? '')) === $semestre) {
+                $mismoTramo[] = $comision;
+            }
+        }
+
+        $pool = $exactas !== [] ? $exactas : $mismoTramo;
+        if ($pool === []) {
+            return null;
+        }
+
+        usort($pool, static function (array $a, array $b): int {
+            $fin = (preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string) ($b['calendario_fin'] ?? ''))) === 1 ? 1 : 0)
+                <=> (preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string) ($a['calendario_fin'] ?? ''))) === 1 ? 1 : 0);
+            if ($fin !== 0) {
+                return $fin;
+            }
+
+            return ((int) ($b['calendario_anio'] ?? 0)) <=> ((int) ($a['calendario_anio'] ?? 0));
+        });
+
+        return $pool[0];
+    }
+
     public function byAlumnoPlanTramo(string $alumnoId, string $planId, string $tramoIngreso): array
     {
         return $this->fetchByAlumno("
             calificacion.alumno = :alumno_id
             AND plan.id = :plan_id
-            AND CONCAT(planificacion.anio, planificacion.semestre) >= :tramo_ingreso
+            AND planificacion.modulo >= :modulo_ingreso
         ", [
             'alumno_id' => $alumnoId,
             'plan_id' => $planId,
-            'tramo_ingreso' => $tramoIngreso,
+            'modulo_ingreso' => $this->moduloDesdeTramo($tramoIngreso),
         ]);
     }
 
@@ -143,7 +221,7 @@ final class CalificacionRepository
 
         $this->pdo->beginTransaction();
         try {
-            $deleteStmt = $this->pdo->prepare("
+            $deleteStmt = $this->prepare("
                 DELETE FROM calificacion
                 WHERE alumno = :alumno_id
                   AND (nota_final < 7 OR nota_final IS NULL)
@@ -152,41 +230,40 @@ final class CalificacionRepository
             $deleteStmt->execute(['alumno_id' => $alumnoId]);
             $deleted = $deleteStmt->rowCount();
 
-            $disposicionesStmt = $this->pdo->prepare("
+            $disposicionesStmt = $this->prepare("
                 SELECT disposicion.id
                 FROM disposicion
                 INNER JOIN planificacion ON planificacion.id = disposicion.planificacion
                 WHERE planificacion.plan = :plan_id
-                  AND CONCAT(planificacion.anio, planificacion.semestre) >= :tramo_ingreso
-                ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
-                         CAST(planificacion.semestre AS UNSIGNED) ASC,
+                  AND planificacion.modulo >= :modulo_ingreso
+                ORDER BY planificacion.modulo ASC,
                          disposicion.orden_informe_coordinacion_distrital ASC,
                          disposicion.id ASC
             ");
             $disposicionesStmt->execute([
                 'plan_id' => $planId,
-                'tramo_ingreso' => $tramoIngreso,
+                'modulo_ingreso' => $this->moduloDesdeTramo($tramoIngreso),
             ]);
             $disposicionIds = array_map('strval', $disposicionesStmt->fetchAll(PDO::FETCH_COLUMN));
 
-            $aprobadasStmt = $this->pdo->prepare("
+            $aprobadasStmt = $this->prepare("
                 SELECT DISTINCT calificacion.disposicion
                 FROM calificacion
                 INNER JOIN disposicion ON disposicion.id = calificacion.disposicion
                 INNER JOIN planificacion ON planificacion.id = disposicion.planificacion
                 WHERE calificacion.alumno = :alumno_id
                   AND planificacion.plan = :plan_id
-                  AND CONCAT(planificacion.anio, planificacion.semestre) >= :tramo_ingreso
+                  AND planificacion.modulo >= :modulo_ingreso
                   AND (calificacion.nota_final >= 7 OR calificacion.crec >= 4)
             ");
             $aprobadasStmt->execute([
                 'alumno_id' => $alumnoId,
                 'plan_id' => $planId,
-                'tramo_ingreso' => $tramoIngreso,
+                'modulo_ingreso' => $this->moduloDesdeTramo($tramoIngreso),
             ]);
             $aprobadas = array_flip(array_map('strval', $aprobadasStmt->fetchAll(PDO::FETCH_COLUMN)));
 
-            $insertStmt = $this->pdo->prepare("
+            $insertStmt = $this->prepare("
                 INSERT INTO calificacion (id, alumno, disposicion, archivado, nota_final, crec)
                 VALUES (:id, :alumno_id, :disposicion_id, 0, 0, 0)
             ");
@@ -220,7 +297,7 @@ final class CalificacionRepository
     /** @return list<string> nombres de asignatura cuya fecha no se escribió */
     public function updateEditableFields(string $alumnoId, array $rows): array
     {
-        $sinFecha = $this->pdo->prepare("
+        $sinFecha = $this->prepare("
             UPDATE calificacion
             SET nota_final = :nota_final,
                 crec = :crec,
@@ -228,7 +305,7 @@ final class CalificacionRepository
                 observaciones = :observaciones
             WHERE id = :id AND alumno = :alumno_id
         ");
-        $conFecha = $this->pdo->prepare("
+        $conFecha = $this->prepare("
             UPDATE calificacion
             SET nota_final = :nota_final,
                 crec = :crec,
@@ -237,7 +314,7 @@ final class CalificacionRepository
                 fecha = :fecha
             WHERE id = :id AND alumno = :alumno_id
         ");
-        $asignatura = $this->pdo->prepare("
+        $asignatura = $this->prepare("
             SELECT asignatura.nombre
             FROM calificacion
             INNER JOIN disposicion ON disposicion.id = calificacion.disposicion
@@ -283,7 +360,7 @@ final class CalificacionRepository
             return null;
         }
 
-        $stmt = $this->pdo->prepare("
+        $stmt = $this->prepare("
             SELECT curso.id,
                    comision.pfid,
                    TRIM(CONCAT_WS('-', NULLIF(calendario.anio, ''), NULLIF(calendario.semestre, ''))) AS calendario_label,
@@ -344,7 +421,7 @@ final class CalificacionRepository
         $anioIngreso = trim((string) ($alumno['planificacion_anio'] ?? ''));
         $tramoIngreso = $anioIngreso === '' ? '' : $this->tramoIngresoShort($alumno);
 
-        $stmt = $this->pdo->prepare("
+        $stmt = $this->prepare("
             SELECT asignatura.nombre AS asignatura_label,
                    planificacion.anio AS planificacion_anio,
                    planificacion.semestre AS planificacion_semestre,
@@ -386,8 +463,7 @@ final class CalificacionRepository
                 GROUP BY toma.curso
             ) toma_activa ON toma_activa.curso = curso.id
             WHERE planificacion.plan = :plan_id
-            ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
-                     CAST(planificacion.semestre AS UNSIGNED) ASC,
+            ORDER BY planificacion.modulo ASC,
                      disposicion.orden_informe_coordinacion_distrital ASC,
                      asignatura.nombre ASC
         ");
@@ -428,6 +504,15 @@ final class CalificacionRepository
         return $rows;
     }
 
+    private function prepare(string $sql): \PDOStatement
+    {
+        if (str_contains($sql, 'planificacion.modulo')) {
+            $sql = str_replace('planificacion.modulo', (new TablaColumnas($this->pdo))->modulo(), $sql);
+        }
+
+        return $this->pdo->prepare($sql);
+    }
+
     public function tramoIngresoShort(array $alumno): string
     {
         $anioIngreso = (string) ($alumno['planificacion_anio'] ?? '');
@@ -438,6 +523,21 @@ final class CalificacionRepository
         $semestreIngreso = (string) ($alumno['planificacion_semestre'] ?? '');
 
         return $anioIngreso . ($semestreIngreso !== '' ? $semestreIngreso : '1');
+    }
+
+    private function moduloDesdeTramo(string $tramo): int
+    {
+        if (preg_match('/^(\d)(\d)$/', $tramo, $partes) !== 1) {
+            return 1;
+        }
+
+        $anio = (int) $partes[1];
+        $semestre = (int) $partes[2];
+        if ($anio < 1 || $semestre < 1) {
+            return 1;
+        }
+
+        return ($anio - 1) * 2 + $semestre;
     }
 
     /** @param array<string, mixed> $row */
@@ -460,7 +560,7 @@ final class CalificacionRepository
 
     private function fetchByAlumno(string $whereSql, array $params): array
     {
-        $stmt = $this->pdo->prepare("
+        $stmt = $this->prepare("
             SELECT calificacion.id,
                    asignatura.nombre AS asignatura_label,
                    TRIM(CONCAT_WS('-', NULLIF(planificacion.anio, ''), NULLIF(planificacion.semestre, ''))) AS tramo_label,
@@ -492,8 +592,7 @@ final class CalificacionRepository
                 GROUP BY toma.curso
             ) toma_activa ON toma_activa.curso = curso.id
             WHERE {$whereSql}
-            ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
-                     CAST(planificacion.semestre AS UNSIGNED) ASC,
+            ORDER BY planificacion.modulo ASC,
                      asignatura.nombre ASC
         ");
         $stmt->execute($params);
@@ -590,7 +689,7 @@ final class CalificacionRepository
         }
 
         $cursoId = (string) $cursoId;
-        $stmt = $this->pdo->prepare("
+        $stmt = $this->prepare("
             SELECT curso.id
             FROM calificacion
             INNER JOIN curso ON curso.id = :curso_id AND curso.disposicion = calificacion.disposicion

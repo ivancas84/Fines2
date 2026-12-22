@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace FinesApp\Repositories;
 
+use FinesApp\Support\TablaColumnas;
 use PDO;
 
 final class ComisionRepository
@@ -108,8 +109,7 @@ final class ComisionRepository
                        plan.resolucion
                 FROM planificacion
                 LEFT JOIN plan ON plan.id = planificacion.plan
-                ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
-                         CAST(planificacion.semestre AS UNSIGNED) ASC,
+                ORDER BY planificacion.modulo ASC,
                          plan.orientacion ASC,
                          plan.resolucion ASC
             ")
@@ -151,8 +151,7 @@ final class ComisionRepository
             INNER JOIN plan ON plan.id = planificacion.plan
             WHERE plan.id IN ('202303101', '202303102', '4', '5', '2026032201')
             ORDER BY asignatura.nombre ASC,
-                     CAST(planificacion.anio AS UNSIGNED) ASC,
-                     CAST(planificacion.semestre AS UNSIGNED) ASC,
+                     planificacion.modulo ASC,
                      plan.resolucion ASC,
                      plan.orientacion ASC
         ");
@@ -389,6 +388,7 @@ final class ComisionRepository
                    planificacion.plan AS plan_id,
                    planificacion.anio AS planificacion_anio,
                    planificacion.semestre AS planificacion_semestre,
+                   planificacion.planificacion_siguiente,
                    calendario.anio AS calendario_anio,
                    calendario.semestre AS calendario_semestre
             FROM comision
@@ -410,31 +410,20 @@ final class ComisionRepository
             throw new \RuntimeException('La comisión no tiene una planificación válida.');
         }
 
-        $tramoSiguiente = $this->tramoSiguiente($anio, $semestre);
-        if ($tramoSiguiente === null) {
-            throw new \RuntimeException('No hay tramo siguiente (la planificación ya es 3° año / 2° semestre).');
+        $nuevaPlanificacionId = trim((string) ($comision['planificacion_siguiente'] ?? ''));
+        if ($nuevaPlanificacionId === '') {
+            if ($anio === 3 && $semestre === 2) {
+                throw new \RuntimeException('No hay tramo siguiente (la planificación ya es 3° año / 2° semestre).');
+            }
+
+            throw new \RuntimeException('No hay una planificación siguiente asignada.');
         }
 
-        $planificacionStmt = $this->pdo->prepare("
-            SELECT id
-            FROM planificacion
-            WHERE plan = :plan
-              AND anio = :anio
-              AND semestre = :semestre
-            LIMIT 1
-        ");
-        $planificacionStmt->execute([
-            'plan' => $planId,
-            'anio' => $tramoSiguiente['anio'],
-            'semestre' => $tramoSiguiente['semestre'],
-        ]);
-        $nuevaPlanificacionId = $planificacionStmt->fetchColumn();
-        if ($nuevaPlanificacionId === false || $nuevaPlanificacionId === null || $nuevaPlanificacionId === '') {
-            throw new \RuntimeException(
-                "No se encontró planificación para el plan {$planId} tramo {$tramoSiguiente['anio']}/{$tramoSiguiente['semestre']}.",
-            );
+        $planificacionStmt = $this->pdo->prepare('SELECT id FROM planificacion WHERE id = :id LIMIT 1');
+        $planificacionStmt->execute(['id' => $nuevaPlanificacionId]);
+        if ($planificacionStmt->fetchColumn() === false) {
+            throw new \RuntimeException('La planificación siguiente asignada no existe.');
         }
-        $nuevaPlanificacionId = (string) $nuevaPlanificacionId;
 
         $this->pdo->beginTransaction();
         try {
@@ -757,27 +746,6 @@ final class ComisionRepository
             'sin_cambio' => $sinCambio,
             'planificacion_anio' => $anio,
             'planificacion_semestre' => $semestre,
-        ];
-    }
-
-    /**
-     * @return array{anio: string, semestre: string}|null
-     */
-    private function tramoSiguiente(int $anio, int $semestre): ?array
-    {
-        if ($semestre === 2) {
-            if ($anio === 3) {
-                return null;
-            }
-            $anio++;
-            $semestre = 1;
-        } else {
-            $semestre = 2;
-        }
-
-        return [
-            'anio' => (string) $anio,
-            'semestre' => (string) $semestre,
         ];
     }
 
@@ -1130,8 +1098,7 @@ final class ComisionRepository
             LEFT JOIN toma toma_activa ON toma_activa.id = toma_por_curso.toma_id
             LEFT JOIN persona docente ON docente.id = toma_activa.docente
             WHERE curso.comision = :comision_id
-            ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
-                     CAST(planificacion.semestre AS UNSIGNED) ASC,
+            ORDER BY planificacion.modulo ASC,
                      asignatura.nombre ASC,
                      curso.id ASC
         ");
@@ -1440,8 +1407,7 @@ final class ComisionRepository
                 WHERE comision.pfid = :pfid
                   AND planificacion_comision.plan IS NOT NULL
             )
-            ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
-                     CAST(planificacion.semestre AS UNSIGNED) ASC,
+            ORDER BY planificacion.modulo ASC,
                      asignatura.nombre ASC,
                      disposicion.id ASC
         ");
@@ -1617,6 +1583,12 @@ final class ComisionRepository
 
     public function alumnos(string $comisionId): array
     {
+        $columnas = new TablaColumnas($this->pdo);
+        $estadoAbc = $columnas->tiene('alumno', 'estado_abc')
+            ? "COALESCE(NULLIF(TRIM(alumno.estado_abc), ''), 'SIN PROCESAR') AS estado_abc"
+            : "'SIN PROCESAR' AS estado_abc";
+        $modulo = $columnas->modulo();
+
         $stmt = $this->pdo->prepare("
             SELECT alumno_comision.id AS alumno_comision_id,
                    alumno_comision.activo,
@@ -1626,7 +1598,7 @@ final class ComisionRepository
                    planificacion.plan AS alumno_plan_id,
                    planificacion.anio AS planificacion_anio,
                    planificacion.semestre AS planificacion_semestre,
-                   alumno.estado_abc,
+                   {$estadoAbc},
                    persona.apellidos,
                    persona.nombres,
                    persona.cuil1,
@@ -1660,6 +1632,7 @@ final class ComisionRepository
                    planificacion.plan AS plan_id,
                    planificacion.anio,
                    planificacion.semestre,
+                   {$modulo} AS modulo,
                    COUNT(DISTINCT calificacion.id) AS cantidad
             FROM alumno_comision
             INNER JOIN calificacion ON calificacion.alumno = alumno_comision.alumno
@@ -1670,9 +1643,9 @@ final class ComisionRepository
             GROUP BY calificacion.alumno,
                      planificacion.plan,
                      planificacion.anio,
-                     planificacion.semestre
-            ORDER BY CAST(planificacion.anio AS UNSIGNED) ASC,
-                     CAST(planificacion.semestre AS UNSIGNED) ASC
+                     planificacion.semestre,
+                     {$modulo}
+            ORDER BY modulo ASC
         ");
         $aprobadasStmt->execute(['comision_id' => $comisionId]);
 
@@ -1687,9 +1660,9 @@ final class ComisionRepository
             $porTramo = [];
             $otrosPlanes = 0;
 
+            $moduloIngreso = $this->moduloDesdeTramo($tramoIngreso);
             foreach ($aprobadasPorAlumno[(string) $alumno['alumno_id']] ?? [] as $aprobada) {
-                $tramoCalificacion = (string) $aprobada['anio'] . (string) $aprobada['semestre'];
-                if ($tramoCalificacion < $tramoIngreso) {
+                if ((int) $aprobada['modulo'] < $moduloIngreso) {
                     continue;
                 }
 
@@ -1998,13 +1971,28 @@ final class ComisionRepository
         return $anio . ($semestre !== '' ? $semestre : '1');
     }
 
+    private function moduloDesdeTramo(string $tramo): int
+    {
+        if (preg_match('/^(\d)(\d)$/', $tramo, $partes) !== 1) {
+            return 1;
+        }
+
+        $anio = (int) $partes[1];
+        $semestre = (int) $partes[2];
+        if ($anio < 1 || $semestre < 1) {
+            return 1;
+        }
+
+        return ($anio - 1) * 2 + $semestre;
+    }
+
     private function orderBy(string $sort, string $order): string
     {
         $direction = strtolower($order) === 'desc' ? 'DESC' : 'ASC';
         $sorts = [
             'nombre' => "sede_nombre {$direction}, comision.pfid ASC",
             'pfid' => "CAST(comision.pfid AS UNSIGNED) {$direction}, comision.pfid {$direction}",
-            'planificacion' => "CAST(planificacion.anio AS UNSIGNED) {$direction}, CAST(planificacion.semestre AS UNSIGNED) {$direction}, plan.orientacion {$direction}, plan.resolucion {$direction}, comision.pfid ASC",
+            'planificacion' => "planificacion.modulo {$direction}, plan.orientacion {$direction}, plan.resolucion {$direction}, comision.pfid ASC",
             'apertura' => "comision.apertura {$direction}, comision.pfid ASC",
             'turno' => "comision.turno {$direction}, comision.pfid ASC",
         ];

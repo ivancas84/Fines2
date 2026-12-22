@@ -212,6 +212,18 @@ CREATE TABLE `comision_relacionada` (
 -- --------------------------------------------------------
 
 --
+-- Estructura de tabla para la tabla `configuracion_libro_folio`
+--
+
+CREATE TABLE `configuracion_libro_folio` (
+  `id` tinyint(4) NOT NULL,
+  `ultimo_libro` int(11) NOT NULL,
+  `ultimo_folio` int(11) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_spanish_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Estructura de tabla para la tabla `contralor`
 --
 
@@ -466,7 +478,10 @@ CREATE TABLE `planificacion` (
   `anio` varchar(45) NOT NULL,
   `semestre` varchar(45) NOT NULL,
   `plan` varchar(45) NOT NULL,
-  `pfid` varchar(45) DEFAULT NULL
+  `pfid` varchar(45) DEFAULT NULL,
+  `modulo` int(11) NOT NULL,
+  `planificacion_siguiente` varchar(45) DEFAULT NULL,
+  `inicial` tinyint(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_spanish_ci;
 
 -- --------------------------------------------------------
@@ -583,7 +598,8 @@ ALTER TABLE `alumno`
   ADD UNIQUE KEY `alumno_libro_folio_un` (`libro_folio`),
   ADD KEY `alumno_plan_FK` (`plan`),
   ADD KEY `alumno_planificacion_ingreso_FK` (`planificacion_ingreso`),
-  ADD KEY `alumno_resolucion_inscripcion_FK` (`resolucion_inscripcion`);
+  ADD KEY `alumno_resolucion_inscripcion_FK` (`resolucion_inscripcion`),
+  ADD KEY `alumno_libro_folio_idx` (`libro`, `folio`);
 
 --
 -- Indices de la tabla `alumno_comision`
@@ -656,6 +672,12 @@ ALTER TABLE `comision_relacionada`
   ADD PRIMARY KEY (`id`),
   ADD KEY `comision_relacionada_comision_FK` (`comision`),
   ADD KEY `comision_relacionada_relacion_FK` (`relacion`);
+
+--
+-- Indices de la tabla `configuracion_libro_folio`
+--
+ALTER TABLE `configuracion_libro_folio`
+  ADD PRIMARY KEY (`id`);
 
 --
 -- Indices de la tabla `contralor`
@@ -777,7 +799,8 @@ ALTER TABLE `plan`
 --
 ALTER TABLE `planificacion`
   ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_planificacion_plan1_idx` (`plan`);
+  ADD KEY `fk_planificacion_plan1_idx` (`plan`),
+  ADD UNIQUE KEY `planificacion_siguiente_FK` (`planificacion_siguiente`);
 
 --
 -- Indices de la tabla `planilla_docente`
@@ -886,6 +909,15 @@ ALTER TABLE `comision_relacionada`
   ADD CONSTRAINT `comision_relacionada_relacion_FK` FOREIGN KEY (`relacion`) REFERENCES `comision` (`id`);
 
 --
+-- Filtros para la tabla `configuracion_libro_folio`
+--
+ALTER TABLE `configuracion_libro_folio`
+  ADD CONSTRAINT `configuracion_libro_folio_id_ck` CHECK (`id` = 1),
+  ADD CONSTRAINT `configuracion_libro_folio_valores_ck` CHECK (
+    `ultimo_libro` >= 1 AND `ultimo_folio` BETWEEN 1 AND 200
+  );
+
+--
 -- Filtros para la tabla `contralor`
 --
 ALTER TABLE `contralor`
@@ -963,7 +995,42 @@ ALTER TABLE `plan`
 -- Filtros para la tabla `planificacion`
 --
 ALTER TABLE `planificacion`
-  ADD CONSTRAINT `fk_planificacion_plan1` FOREIGN KEY (`plan`) REFERENCES `plan` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION;
+  ADD CONSTRAINT `fk_planificacion_plan1` FOREIGN KEY (`plan`) REFERENCES `plan` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION,
+  ADD CONSTRAINT `planificacion_siguiente_FK` FOREIGN KEY (`planificacion_siguiente`) REFERENCES `planificacion` (`id`) ON DELETE NO ACTION ON UPDATE NO ACTION,
+  ADD CONSTRAINT `planificacion_modulo_ck` CHECK (`modulo` = (CAST(TRIM(`anio`) AS UNSIGNED) - 1) * 2 + CAST(TRIM(`semestre`) AS UNSIGNED)),
+  ADD CONSTRAINT `planificacion_siguiente_distinta_ck` CHECK (`planificacion_siguiente` IS NULL OR `planificacion_siguiente` <> `id`);
+
+--
+-- Triggers de la tabla `planificacion`
+-- El alta deja inicial en 1: ninguna fila puede apuntar a un id que aun no existe.
+-- No recalculan inicial de otras filas. MariaDB 10.6 responde 1442 si un trigger
+-- lee o escribe la misma tabla que lo dispara.
+--
+
+CREATE TRIGGER `planificacion_bi_modulo`
+BEFORE INSERT ON `planificacion`
+FOR EACH ROW
+BEGIN
+  IF NEW.anio IS NULL OR TRIM(NEW.anio) NOT REGEXP '^[0-9]+$'
+     OR NEW.semestre IS NULL OR TRIM(NEW.semestre) NOT REGEXP '^[0-9]+$' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'anio y semestre deben ser enteros para calcular modulo';
+  END IF;
+  SET NEW.modulo = (CAST(TRIM(NEW.anio) AS UNSIGNED) - 1) * 2 + CAST(TRIM(NEW.semestre) AS UNSIGNED);
+  SET NEW.inicial = 1;
+END;
+
+CREATE TRIGGER `planificacion_bu_modulo`
+BEFORE UPDATE ON `planificacion`
+FOR EACH ROW
+BEGIN
+  IF NEW.anio IS NULL OR TRIM(NEW.anio) NOT REGEXP '^[0-9]+$'
+     OR NEW.semestre IS NULL OR TRIM(NEW.semestre) NOT REGEXP '^[0-9]+$' THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'anio y semestre deben ser enteros para calcular modulo';
+  END IF;
+  SET NEW.modulo = (CAST(TRIM(NEW.anio) AS UNSIGNED) - 1) * 2 + CAST(TRIM(NEW.semestre) AS UNSIGNED);
+END;
 
 --
 -- Filtros para la tabla `sede`

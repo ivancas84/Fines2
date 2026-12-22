@@ -30,7 +30,7 @@ final class AbcExport
         $ingreso = self::ingreso($alumno);
         $alumno['anio_ingreso'] = $ingreso['anio_ingreso'] === null ? '' : (string) $ingreso['anio_ingreso'];
         $alumno['semestre_ingreso'] = $ingreso['semestre_ingreso'] === null ? '' : (string) $ingreso['semestre_ingreso'];
-        $alumnoJson = self::alumno($persona, $ingreso);
+        $alumnoJson = self::alumno($persona, $alumno, $ingreso);
         $planJson = self::plan($alumno);
         $codigo = $planJson['codigo_abc'];
         $materias = [];
@@ -149,11 +149,13 @@ final class AbcExport
 
     /**
      * @param array<string, mixed> $persona
+     * @param array<string, mixed> $alumno
      * @param array{anio_ingreso: ?int, semestre_ingreso: ?int, origen_anio_ingreso: ?string} $ingreso
      */
-    private static function alumno(array $persona, array $ingreso): array
+    private static function alumno(array $persona, array $alumno, array $ingreso): array
     {
         $dni = preg_replace('/\D+/', '', (string) ($persona['numero_documento'] ?? '')) ?? '';
+        $provincia = trim((string) ($persona['provincia_nacimiento'] ?? ''));
 
         return [
             'tipo_documento' => 'DNI',
@@ -164,10 +166,36 @@ final class AbcExport
             'fecha_nacimiento' => self::fechaNacimiento($persona),
             'nacionalidad' => self::nacionalidad($persona['nacionalidad'] ?? null),
             'ciudad_nacimiento' => trim((string) ($persona['lugar_nacimiento'] ?? '')),
-            'provincia_nacimiento' => trim((string) ($persona['provincia_nacimiento'] ?? '')),
+            'provincia_nacimiento' => $provincia !== '' ? $provincia : 'Buenos Aires',
             'anio_ingreso' => $ingreso['anio_ingreso'],
             'semestre_ingreso' => $ingreso['semestre_ingreso'],
             'origen_anio_ingreso' => $ingreso['origen_anio_ingreso'],
+            'planificacion_ingreso' => self::planificacionIngreso($alumno),
+            'libro' => trim((string) ($alumno['libro'] ?? '')),
+            'folio' => trim((string) ($alumno['folio'] ?? '')),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $alumno
+     * @return array{id: string, nombre: string, anio: ?int, semestre: ?int, modulo: ?int, inicial: bool}|null
+     */
+    private static function planificacionIngreso(array $alumno): ?array
+    {
+        $id = trim((string) ($alumno['planificacion_ingreso'] ?? ''));
+        if ($id === '') {
+            return null;
+        }
+
+        $inicial = $alumno['planificacion_inicial'] ?? 0;
+
+        return [
+            'id' => $id,
+            'nombre' => trim((string) ($alumno['planificacion_nombre'] ?? '')),
+            'anio' => self::enteroEn($alumno['planificacion_anio'] ?? null, 1, 3),
+            'semestre' => self::enteroEn($alumno['planificacion_semestre'] ?? null, 1, 2),
+            'modulo' => self::enteroEn($alumno['planificacion_modulo'] ?? null, 1, 6),
+            'inicial' => $inicial === true || (string) $inicial === '1',
         ];
     }
 
@@ -206,7 +234,7 @@ final class AbcExport
         $elegida = self::elegirCalificacion($filas);
         $anioPlan = trim((string) ($disposicion['anio'] ?? ''));
         $semestre = trim((string) ($disposicion['semestre'] ?? ''));
-        if (self::esEquivalencia($alumno, $anioPlan, $semestre) || $elegida === null || !self::esAprobada($elegida)) {
+        if (!self::incluida($alumno, $disposicion) || $elegida === null || !self::esAprobada($elegida)) {
             return [];
         }
 
@@ -291,6 +319,29 @@ final class AbcExport
         }
 
         return 'APROBADO';
+    }
+
+    /** @param array<string, mixed> $alumno
+     *  @param array<string, mixed> $disposicion
+     */
+    private static function incluida(array $alumno, array $disposicion): bool
+    {
+        if (!array_key_exists('planificaciones_cadena', $alumno)) {
+            return !self::esEquivalencia(
+                $alumno,
+                trim((string) ($disposicion['anio'] ?? '')),
+                trim((string) ($disposicion['semestre'] ?? '')),
+            );
+        }
+
+        $cadena = $alumno['planificaciones_cadena'];
+        if (!is_array($cadena) || $cadena === []) {
+            return true;
+        }
+
+        $id = trim((string) ($disposicion['planificacion_id'] ?? ''));
+
+        return $id !== '' && in_array($id, array_map(static fn (mixed $item): string => (string) $item, $cadena), true);
     }
 
     /** @param array<string, mixed> $alumno */
@@ -488,37 +539,48 @@ final class AbcExport
     /** @param array<string, mixed>|null $calificacion */
     private static function mes(?array $calificacion): ?int
     {
-        $fecha = self::fechaAprobacion($calificacion);
+        if ($calificacion === null) {
+            return null;
+        }
+        foreach (['fecha', 'calendario_fin', 'calendario_fin_comision'] as $campo) {
+            $fecha = self::fechaTexto($calificacion[$campo] ?? null);
+            if ($fecha !== null) {
+                return (int) $fecha[2];
+            }
+        }
 
-        return $fecha === null ? null : (int) $fecha[2];
+        return null;
     }
 
     /** @param array<string, mixed>|null $calificacion */
     private static function anioAprobacion(?array $calificacion): ?int
     {
-        $fecha = self::fechaAprobacion($calificacion);
-
-        return $fecha === null ? null : (int) $fecha[1];
-    }
-
-    /**
-     * El fin del calendario del curso tiene prioridad.
-     * Si no hay curso o esa fecha no es válida, se usa calificacion.fecha.
-     *
-     * @param array<string, mixed>|null $calificacion
-     * @return array<int, string>|null
-     */
-    private static function fechaAprobacion(?array $calificacion): ?array
-    {
         if ($calificacion === null) {
             return null;
         }
-        $calendario = self::fechaTexto($calificacion['calendario_fin'] ?? null);
-        if ($calendario !== null) {
-            return $calendario;
+        $fecha = self::fechaTexto($calificacion['fecha'] ?? null);
+        if ($fecha !== null) {
+            return (int) $fecha[1];
+        }
+        foreach (['calendario_anio', 'calendario_anio_comision'] as $campo) {
+            $anio = self::anioCalendario($calificacion[$campo] ?? null);
+            if ($anio !== null) {
+                return $anio;
+            }
         }
 
-        return self::fechaTexto($calificacion['fecha'] ?? null);
+        return null;
+    }
+
+    private static function anioCalendario(mixed $valor): ?int
+    {
+        $texto = trim((string) $valor);
+        if (preg_match('/^\d{4}$/', $texto) !== 1) {
+            return null;
+        }
+        $anio = (int) $texto;
+
+        return $anio >= 1900 ? $anio : null;
     }
 
     /** @return array<int, string>|null */
