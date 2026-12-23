@@ -46,9 +46,10 @@ $backCalendario = ($comision['calendario_id'] ?? '') !== ''
         <li><code>apellidos</code></li>
         <li><code>cuil_dni</code> (obligatorio; también acepta <code>dni_cuil</code>). DNI de 7 u 8 dígitos, o CUIL de 11.</li>
         <li><code>fecha_nacimiento</code> en formato aaaa-mm-dd</li>
-        <li><code>anio_ingreso</code> y <code>modulo</code> buscan una planificación ya existente del plan de la comisión. Si no hay una sola, no se inventa.</li>
+        <li><code>ingreso</code> o <code>anio_ingreso</code>: un número es el año y el semestre 1. Dos números, como <code>2°1C</code>, son año y semestre. <code>modulo</code> busca la planificación del plan de la comisión con ese <code>planificacion.modulo</code>. Si las dos columnas tienen valor, no se asigna. Si hay una sola planificación, queda marcado Confirmado dirección.</li>
         <li><code>observaciones</code></li>
         <li><code>tiene_dni</code>, <code>tiene_partida</code>, <code>tiene_constancia</code>, <code>tiene_certificado</code>, <code>previas_completas</code></li>
+        <li><code>plataforma</code>, <code>confirmado</code>, <code>conf</code> o <code>pf</code> (opcional). Si la columna está, una celda en falso no se carga. Si no está, entran todas las filas.</li>
     </ul>
     <p class="text-secondary">
         Si la persona no existe, se crea. Si el alumno es nuevo en la comisión, entra como <strong>Ingresante</strong>.
@@ -93,6 +94,12 @@ $backCalendario = ($comision['calendario_id'] ?? '') !== ''
                 <div class="border rounded p-3 h-100">
                     <div class="text-secondary small">Errores</div>
                     <div class="fs-4 <?= ((int) $report['errores'] > 0) ? 'text-danger' : '' ?>"><?= e((string) (int) $report['errores']) ?></div>
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="border rounded p-3 h-100">
+                    <div class="text-secondary small">Omitidas</div>
+                    <div class="fs-4"><?= e((string) (int) ($report['omitidas'] ?? 0)) ?></div>
                 </div>
             </div>
             <div class="col-6 col-md-3">

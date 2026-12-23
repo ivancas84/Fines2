@@ -269,10 +269,11 @@ final class ComisionController extends Controller
                 $rawData,
             );
             $notice = sprintf(
-                'Proceso finalizado: %d filas, %d procesadas, %d errores.',
+                'Proceso finalizado: %d filas, %d procesadas, %d errores, %d omitidas.',
                 (int) $report['rows_total'],
                 (int) $report['procesados'],
                 (int) $report['errores'],
+                (int) $report['omitidas'],
             );
         } catch (\Throwable $throwable) {
             $error = $throwable->getMessage();

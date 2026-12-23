@@ -66,6 +66,7 @@ final class AlumnosComisionImportRepository
      *   vinculos_ingresante: int,
      *   vinculos_incorporado: int,
      *   ya_en_comision: int,
+     *   omitidas: int,
      *   log: list<array{level: string, message: string}>
      * }
      */
@@ -92,12 +93,21 @@ final class AlumnosComisionImportRepository
             'vinculos_ingresante' => 0,
             'vinculos_incorporado' => 0,
             'ya_en_comision' => 0,
+            'omitidas' => 0,
             'log' => [],
         ];
 
         $dnis = [];
         foreach ($rows as $index => $row) {
             $numero = $index + 1;
+            if (!self::filaSeProcesa($row)) {
+                $report['omitidas']++;
+                $report['log'][] = [
+                    'level' => 'info',
+                    'message' => 'Alumno ' . $numero . ': no se procesa porque la columna de plataforma está en falso.',
+                ];
+                continue;
+            }
             $documento = $this->cuilDni((string) ($row['documento'] ?? ''));
             $label = trim(implode(' ', array_filter([
                 trim((string) ($row['apellidos'] ?? '')),
@@ -330,10 +340,15 @@ final class AlumnosComisionImportRepository
             $alumnoId = (string) $alumno['id'];
             $alumnoNuevo = false;
             $actual = trim((string) ($alumno['planificacion_ingreso'] ?? ''));
-            if ($planificacionIngreso !== null && $planificacionIngreso !== $actual) {
-                $alumnoChanges['planificacion_ingreso'] = $planificacionIngreso;
-                $alumnoChanges['confirmado_direccion'] = 1;
-                $log[] = ['level' => 'warning', 'message' => 'Se actualizó la planificación de ingreso del alumno.'];
+            if ($planificacionIngreso !== null) {
+                if ($planificacionIngreso !== $actual) {
+                    $alumnoChanges['planificacion_ingreso'] = $planificacionIngreso;
+                    $log[] = ['level' => 'warning', 'message' => 'Se actualizó la planificación de ingreso del alumno.'];
+                }
+                if ((int) ($alumno['confirmado_direccion'] ?? 0) !== 1) {
+                    $alumnoChanges['confirmado_direccion'] = 1;
+                    $log[] = ['level' => 'success', 'message' => 'Se marcó confirmado dirección.'];
+                }
             }
             foreach (self::BOOL_FIELDS as $field) {
                 if (!array_key_exists($field, $row)) {
@@ -450,32 +465,49 @@ final class AlumnosComisionImportRepository
      */
     private function planificacionIngreso(string $planId, array $row, array &$log): ?string
     {
-        $anio = trim((string) ($row['anio_ingreso'] ?? ''));
-        $anio = $anio === '' ? '' : substr($anio, 0, 1);
-        $modulo = trim((string) ($row['modulo'] ?? ''));
-        if ($planId === '' || $anio === '' || $modulo === '') {
-            $log[] = ['level' => 'info', 'message' => 'Sin plan, año o módulo: no se asigna planificación de ingreso.'];
+        if ($planId === '') {
+            $log[] = ['level' => 'info', 'message' => 'Sin plan: no se asigna planificación de ingreso.'];
 
             return null;
         }
-        if (!in_array($anio, ['1', '2', '3'], true)) {
-            $log[] = ['level' => 'warning', 'message' => 'El año de ingreso no es 1, 2 o 3. No se asigna planificación.'];
+        $tramo = AlumnosComisionParser::tramo($row);
+        if ($tramo['tipo'] === 'conflicto') {
+            $log[] = ['level' => 'warning', 'message' => 'La fila trae ingreso y módulo. No se asigna planificación.'];
 
             return null;
         }
-        $semestre = ((int) $modulo % 2) !== 0 ? '1' : '2';
-        $ids = (new PlanificacionRepository($this->pdo))->idsPorTramo($planId, $anio, $semestre);
+        if ($tramo['tipo'] === 'vacio') {
+            $log[] = ['level' => 'info', 'message' => 'Sin ingreso ni módulo: no se asigna planificación de ingreso.'];
+
+            return null;
+        }
+        if ($tramo['tipo'] === 'invalido') {
+            $log[] = ['level' => 'warning', 'message' => 'El ingreso o el módulo no se puede leer. No se asigna planificación.'];
+
+            return null;
+        }
+
+        $planificaciones = new PlanificacionRepository($this->pdo);
+        if ($tramo['tipo'] === 'modulo') {
+            $ids = $planificaciones->idsPorModulo($planId, $tramo['modulo']);
+            $varios = 'Hay más de una planificación para ese plan y módulo. No se elige ninguna.';
+            $ninguna = 'No hay una planificación para ese plan y módulo. No se inventa.';
+        } else {
+            $ids = $planificaciones->idsPorTramo($planId, $tramo['anio'], $tramo['semestre']);
+            $varios = 'Hay más de una planificación para ese plan, año y semestre. No se elige ninguna.';
+            $ninguna = 'No hay una planificación para ese plan, año y semestre. No se inventa.';
+        }
         if (count($ids) === 1) {
             $log[] = ['level' => 'success', 'message' => 'Se asigna la planificación de ingreso ' . $ids[0] . '.'];
 
             return $ids[0];
         }
         if (count($ids) > 1) {
-            $log[] = ['level' => 'warning', 'message' => 'Hay más de una planificación para ese plan, año y semestre. No se elige ninguna.'];
+            $log[] = ['level' => 'warning', 'message' => $varios];
 
             return null;
         }
-        $log[] = ['level' => 'warning', 'message' => 'No hay una planificación para ese plan, año y semestre. No se inventa.'];
+        $log[] = ['level' => 'warning', 'message' => $ninguna];
 
         return null;
     }
@@ -520,7 +552,26 @@ final class AlumnosComisionImportRepository
         throw new \InvalidArgumentException('Fecha de nacimiento inválida. Usá aaaa-mm-dd.');
     }
 
-    private function toBool(string $value): bool
+    /**
+     * Sin la columna de plataforma la fila entra. Con la columna, entra solo si el valor es verdadero.
+     * `verdadero` se acepta aquí y no cambia la lectura de las banderas del alumno.
+     *
+     * @param array<string, string> $row
+     */
+    public static function filaSeProcesa(array $row): bool
+    {
+        if (!array_key_exists('plataforma', $row)) {
+            return true;
+        }
+        $value = trim((string) $row['plataforma']);
+        if (mb_strtolower($value, 'UTF-8') === 'verdadero') {
+            return true;
+        }
+
+        return self::toBool($value);
+    }
+
+    public static function toBool(string $value): bool
     {
         $value = trim($value);
         if ($value === '') {

@@ -83,6 +83,25 @@ final class PlanificacionRepository
     }
 
     /**
+     * @return list<string>
+     */
+    public function idsPorModulo(string $planId, int $modulo): array
+    {
+        $stmt = $this->pdo->prepare('
+            SELECT id
+            FROM planificacion
+            WHERE plan = :plan
+              AND modulo = :modulo
+            ORDER BY id ASC
+        ');
+        $stmt->bindValue('plan', $planId);
+        $stmt->bindValue('modulo', $modulo, PDO::PARAM_INT);
+        $stmt->execute();
+
+        return array_map(static fn (mixed $id): string => (string) $id, $stmt->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    /**
      * La planificación indicada y las que siguen por planificacion_siguiente.
      *
      * @return list<string>

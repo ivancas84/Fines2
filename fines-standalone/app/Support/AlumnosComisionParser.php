@@ -21,6 +21,7 @@ final class AlumnosComisionParser
         'numero_documento' => 'documento',
         'fecha_nacimiento' => 'fecha_nacimiento',
         'anio_ingreso' => 'anio_ingreso',
+        'ingreso' => 'anio_ingreso',
         'modulo' => 'modulo',
         'observaciones' => 'observaciones',
         'tiene_certificado' => 'tiene_certificado',
@@ -28,6 +29,10 @@ final class AlumnosComisionParser
         'tiene_dni' => 'tiene_dni',
         'tiene_partida' => 'tiene_partida',
         'previas_completas' => 'previas_completas',
+        'plataforma' => 'plataforma',
+        'confirmado' => 'plataforma',
+        'conf' => 'plataforma',
+        'pf' => 'plataforma',
     ];
 
     /**
@@ -103,5 +108,43 @@ final class AlumnosComisionParser
         $header = mb_strtolower(trim($header), 'UTF-8');
 
         return str_replace([' ', '-'], '_', $header);
+    }
+
+    /**
+     * Tramo de la fila para buscar la planificación de ingreso.
+     * Un dígito de ingreso es año y semestre 1. Dos dígitos son año y semestre.
+     * El módulo, si el ingreso está vacío, se compara con planificacion.modulo.
+     *
+     * @param array<string, string> $row
+     * @return array{tipo: 'vacio'|'invalido'|'conflicto'|'anio'|'modulo', anio: string, semestre: string, modulo: int}
+     */
+    public static function tramo(array $row): array
+    {
+        $vacio = ['tipo' => 'vacio', 'anio' => '', 'semestre' => '', 'modulo' => 0];
+        $ingreso = trim((string) ($row['anio_ingreso'] ?? ''));
+        $modulo = trim((string) ($row['modulo'] ?? ''));
+        if ($ingreso !== '' && $modulo !== '') {
+            return ['tipo' => 'conflicto', 'anio' => '', 'semestre' => '', 'modulo' => 0];
+        }
+        if ($ingreso !== '') {
+            preg_match_all('/\d/u', $ingreso, $digitos);
+            $numeros = $digitos[0];
+            if (count($numeros) === 1) {
+                return ['tipo' => 'anio', 'anio' => $numeros[0], 'semestre' => '1', 'modulo' => 0];
+            }
+            if (count($numeros) === 2) {
+                return ['tipo' => 'anio', 'anio' => $numeros[0], 'semestre' => $numeros[1], 'modulo' => 0];
+            }
+
+            return ['tipo' => 'invalido', 'anio' => '', 'semestre' => '', 'modulo' => 0];
+        }
+        if ($modulo === '') {
+            return $vacio;
+        }
+        if (preg_match('/^(\d+)/u', $modulo, $entero) !== 1) {
+            return ['tipo' => 'invalido', 'anio' => '', 'semestre' => '', 'modulo' => 0];
+        }
+
+        return ['tipo' => 'modulo', 'anio' => '', 'semestre' => '', 'modulo' => (int) $entero[1]];
     }
 }
